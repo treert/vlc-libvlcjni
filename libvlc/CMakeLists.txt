@@ -120,6 +120,7 @@ target_link_libraries(vlc
                       ${LOG_LIB} ${MATH_LIB} ${ZLIB_LIB} ${EGL_LIB} ${GLESv2_LIB}
                       )
 set_target_properties(vlc PROPERTIES LINKER_LANGUAGE CXX)
+target_link_options(vlc PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_directories(vlc PUBLIC ${VLC_CONTRIB}/lib)
 set_target_properties(vlc PROPERTIES
                       LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/jni/cmake/${ANDROID_NDK_ABI_NAME}")
