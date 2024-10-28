@@ -122,13 +122,6 @@ fi
 
 VLC_BUILD_DIR="$(cd $VLC_SRC_DIR/; pwd)/build-android-${TARGET_TUPLE}"
 
-if [ -z $VLC_TARBALLS ]; then
-    VLC_TARBALLS="$(cd $VLC_SRC_DIR/;pwd)/contrib/tarballs"
-fi
-if [ ! -d $VLC_TARBALLS ]; then
-    mkdir -p $VLC_TARBALLS
-fi
-
 VLC_OUT_PATH="$VLC_BUILD_DIR/ndk"
 mkdir -p $VLC_OUT_PATH
 
@@ -492,9 +485,9 @@ if [ "$AVLC_USE_PREBUILT_CONTRIBS" -gt "0" ]; then
         avlc_checkfail "Fetching prebuilt contribs from ${VLC_PREBUILT_CONTRIBS_URL} failed"
     fi
     # list packages to be built
-    make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" list
+    make -C $VLC_CONTRIB_DIR list
     # build native tools
-    make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" tools
+    make -C $VLC_CONTRIB_DIR tools
 else
     # Some libraries have arm assembly which won't build in thumb mode
     # We append -marm to the CFLAGS of these libs to disable thumb mode
@@ -513,14 +506,14 @@ else
     echo "STRIP=${CROSS_TOOLS}strip" >> $VLC_CONTRIB_DIR/config.mak
 
     # list packages to be built
-    make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" list
+    make -C $VLC_CONTRIB_DIR list
 
-    make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" $MAKEFLAGS fetch
+    make -C $VLC_CONTRIB_DIR $MAKEFLAGS fetch
     avlc_checkfail "contribs: make fetch failed"
 
     #export the PATH
     # Make
-    make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" $MAKEFLAGS -k || make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" $MAKEFLAGS -j1
+    make -C $VLC_CONTRIB_DIR $MAKEFLAGS -k || make -C $VLC_CONTRIB_DIR $MAKEFLAGS -j1
     avlc_checkfail "contribs: make failed"
 
     # Make prebuilt contribs package
