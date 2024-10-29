@@ -454,8 +454,6 @@ VLC_CONTRIB_DIR=$VLC_SRC_DIR/contrib/contrib-${TARGET_TUPLE}
 VLC_CONTRIB_OUT_DIR=$VLC_SRC_DIR/contrib/${TARGET_TUPLE}
 
 mkdir -p $VLC_CONTRIB_OUT_DIR/lib/pkgconfig
-avlc_gen_pc_file $VLC_CONTRIB_OUT_DIR/lib/pkgconfig EGL 1.1
-avlc_gen_pc_file $VLC_CONTRIB_OUT_DIR/lib/pkgconfig GLESv2 2
 
 mkdir -p $VLC_CONTRIB_DIR/lib/pkgconfig
 
