@@ -33,7 +33,6 @@ LOCAL_LDLIBS := \
     $(VLC_CONTRIB_LDLIBS) \
     -ldl -lm -llog -lEGL -lGLESv2 \
     -Wl,-Bsymbolic
-LOCAL_CXXFLAGS := -std=c++17
 LOCAL_LDFLAGS += "-Wl,-z,max-page-size=16384"
 # This duplicates the libvlc* link flags, but it propagates the dependency
 # on the native build which is what we want overall
