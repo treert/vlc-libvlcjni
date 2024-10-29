@@ -450,7 +450,7 @@ fi
 
 echo "Building the contribs"
 
-VLC_CONTRIB_DIR=$VLC_SRC_DIR/contrib/contrib-android-${TARGET_TUPLE}
+VLC_CONTRIB_DIR=$VLC_SRC_DIR/contrib/contrib-${TARGET_TUPLE}
 VLC_CONTRIB_OUT_DIR=$VLC_SRC_DIR/contrib/${TARGET_TUPLE}
 
 mkdir -p $VLC_CONTRIB_OUT_DIR/lib/pkgconfig
