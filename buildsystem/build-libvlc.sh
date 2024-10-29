@@ -161,12 +161,6 @@ else
      VLC_CFLAGS="-g -O2"
 fi
 
-# cf. GLOBAL_CFLAGS from ${ANDROID_NDK}/build/core/default-build-commands.mk
-VLC_CFLAGS="${VLC_CFLAGS} -fPIC -fdata-sections -ffunction-sections -funwind-tables \
- -fstack-protector-strong -no-canonical-prefixes --start-no-unused-arguments -Wl,-z,max-page-size=16384 --end-no-unused-arguments"
-VLC_CXXFLAGS="-fexceptions -frtti --start-no-unused-arguments -Wl,-z,max-page-size=16384 --end-no-unused-arguments"
-VLC_LDFLAGS="-z max-page-size=16384"
-
 # Release or not?
 if [ "$AVLC_RELEASE" = 1 ]; then
     VLC_CFLAGS="${VLC_CFLAGS} -DNDEBUG "
@@ -174,6 +168,12 @@ if [ "$AVLC_RELEASE" = 1 ]; then
 else
     NDK_DEBUG=1
 fi
+
+# cf. GLOBAL_CFLAGS from ${ANDROID_NDK}/build/core/default-build-commands.mk
+VLC_CFLAGS="${VLC_CFLAGS} -fPIC -fdata-sections -ffunction-sections -funwind-tables \
+ -fstack-protector-strong -no-canonical-prefixes --start-no-unused-arguments -Wl,-z,max-page-size=16384 --end-no-unused-arguments"
+VLC_CXXFLAGS="${VLC_CFLAGS} -fexceptions -frtti"
+VLC_LDFLAGS="${VLC_LDFLAGS} -z max-page-size=16384"
 
 ###############
 # DISPLAY ABI #
@@ -557,7 +557,7 @@ if [ ! -e $VLC_BUILD_DIR/config.h -o "$AVLC_RELEASE" = 1 ]; then
     BEFORE_VLC_BUILD_DIR=$(pwd -P)
     cd $VLC_BUILD_DIR
     CFLAGS="${VLC_CFLAGS}" \
-    CXXFLAGS="${VLC_CFLAGS} ${VLC_CXXFLAGS}" \
+    CXXFLAGS="${VLC_CXXFLAGS}" \
     CC="${CROSS_CLANG}" \
     CXX="${CROSS_CLANG}++" \
     NM="${CROSS_TOOLS}nm" \
