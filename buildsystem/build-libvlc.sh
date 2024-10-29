@@ -623,20 +623,6 @@ avlc_add_lib_to_redefine() {
     avlc_add_symbol_to_redefine "$("${CROSS_TOOLS}nm" -g $(avlc_find_lib ${VLC_BUILD_DIR} $1) | grep ' T ' | cut -f3 -d ' ')"
 }
 
-# Generic symbols
-avlc_add_symbol_to_redefine AccessOpen
-avlc_add_symbol_to_redefine AccessClose
-avlc_add_symbol_to_redefine StreamOpen
-avlc_add_symbol_to_redefine StreamClose
-avlc_add_symbol_to_redefine OpenDemux
-avlc_add_symbol_to_redefine CloseDemux
-avlc_add_symbol_to_redefine DemuxOpen
-avlc_add_symbol_to_redefine DemuxClose
-avlc_add_symbol_to_redefine OpenFilter
-avlc_add_symbol_to_redefine CloseFilter
-avlc_add_symbol_to_redefine Open
-avlc_add_symbol_to_redefine Close
-
 #libvlc_json
 avlc_add_symbol_to_redefine json_read
 avlc_add_symbol_to_redefine json_parse_error
