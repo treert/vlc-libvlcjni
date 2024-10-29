@@ -1,23 +1,6 @@
 LOCAL_PATH := $(call my-dir)
 
 # VLC's buildsystem resulting binaries
-include $(CLEAN_VARS)
-LOCAL_MODULE := libvlccompat
-LOCAL_SRC_FILES := $(VLC_BUILD_DIR)/compat/.libs/libcompat.a
-include $(PREBUILT_STATIC_LIBRARY)
-
-include $(CLEAN_VARS)
-LOCAL_MODULE := libvlccore
-LOCAL_SRC_FILES := $(VLC_BUILD_DIR)/src/.libs/libvlccore.a
-include $(PREBUILT_STATIC_LIBRARY)
-
-include $(CLEAN_VARS)
-LOCAL_MODULE := libvlc-native
-LOCAL_MODULE_FILENAME := libvlc
-LOCAL_SRC_FILES := $(VLC_BUILD_DIR)/lib/.libs/libvlc.a
-LOCAL_STATIC_LIBRARIES := libvlccore
-include $(PREBUILT_STATIC_LIBRARY)
-
 # libvlc build with all its modules
 include $(CLEAR_VARS)
 LOCAL_MODULE    := libvlc
@@ -34,7 +17,4 @@ LOCAL_LDLIBS := \
     -ldl -lm -llog -lEGL -lGLESv2 \
     -Wl,-Bsymbolic
 LOCAL_LDFLAGS += "-Wl,-z,max-page-size=16384"
-# This duplicates the libvlc* link flags, but it propagates the dependency
-# on the native build which is what we want overall
-LOCAL_STATIC_LIBRARIES := libvlccore libvlccompat libvlc-native
 include $(BUILD_SHARED_LIBRARY)
