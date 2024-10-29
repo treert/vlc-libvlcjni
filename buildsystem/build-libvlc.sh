@@ -245,12 +245,16 @@ avlc_pkgconfig()
 {
     # Enforce pkg-config files coming from VLC contribs
     PKG_CONFIG_PATH="$VLC_CONTRIB/lib/pkgconfig/" \
-    PKG_CONFIG_LIBDIR="$VLC_CONTRIB/lib/pkgconfig/" \
     pkg-config "$@"
 }
 
 avlc_build()
 {
+# Set PKG_CONFIG_LIBDIR to an empty string to prevent
+# pkg-config from finding dependencies on the build
+# machine, so that it only finds deps in contribs
+export PKG_CONFIG_LIBDIR=""
+
 ###########################
 # VLC BOOTSTRAP ARGUMENTS #
 ###########################
