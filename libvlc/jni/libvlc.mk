@@ -21,8 +21,8 @@ include $(PREBUILT_STATIC_LIBRARY)
 # libvlc build with all its modules
 include $(CLEAR_VARS)
 LOCAL_MODULE    := libvlc
-LOCAL_SRC_FILES := $(VLC_BUILD_DIR)/ndk/libvlcjni-modules.c \
-				   $(VLC_BUILD_DIR)/ndk/libvlcjni-symbols.c
+LOCAL_SRC_FILES := $(VLC_BUILD_DIR)/ndk/libvlc-modules.c \
+				   $(VLC_BUILD_DIR)/ndk/libvlc-symbols.c
 LOCAL_HAS_CPP := true
 LOCAL_LDFLAGS := -L$(VLC_CONTRIB)/lib
 LOCAL_LDLIBS := \
