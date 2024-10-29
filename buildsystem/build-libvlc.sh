@@ -685,7 +685,7 @@ rm ${REDEFINED_VLC_MODULES_DIR}/syms
 ###########################
 
 VLC_MODULES=$(avlc_find_modules ${REDEFINED_VLC_MODULES_DIR})
-VLC_CONTRIB_LDFLAGS=$(cd $VLC_CONTRIB/lib/pkgconfig; avlc_pkgconfig --libs $(ls *.pc  | sed -e 's/\.pc$//' | xargs))
+VLC_CONTRIB_LDLIBS=$(cd $VLC_CONTRIB/lib/pkgconfig; avlc_pkgconfig --libs $(ls *.pc  | sed -e 's/\.pc$//' | xargs))
 
 if [ "$AVLC_STATIC_CXX" = 1 ]; then
     VLC_APP_STL="c++_static"
@@ -701,7 +701,7 @@ $NDK_BUILD -C $LIBVLCJNI_ROOT/libvlc \
     VLC_SRC_DIR="$VLC_SRC_DIR" \
     VLC_BUILD_DIR="$VLC_BUILD_DIR" \
     VLC_CONTRIB="$VLC_CONTRIB" \
-    VLC_CONTRIB_LDFLAGS="$VLC_CONTRIB_LDFLAGS" \
+    VLC_CONTRIB_LDLIBS="$VLC_CONTRIB_LDLIBS" \
     VLC_MODULES="$VLC_MODULES" \
     APP_BUILD_SCRIPT=jni/libvlc.mk \
     APP_PLATFORM=android-${ANDROID_API} \

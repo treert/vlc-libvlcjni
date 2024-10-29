@@ -30,7 +30,7 @@ LOCAL_LDLIBS := \
     $(VLC_BUILD_DIR)/lib/.libs/libvlc.a \
     $(VLC_BUILD_DIR)/src/.libs/libvlccore.a \
     $(VLC_BUILD_DIR)/compat/.libs/libcompat.a \
-    $(VLC_CONTRIB_LDFLAGS) \
+    $(VLC_CONTRIB_LDLIBS) \
     -ldl -lm -llog -lEGL -lGLESv2 \
     -Wl,-Bsymbolic
 LOCAL_CXXFLAGS := -std=c++17
