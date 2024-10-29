@@ -31,8 +31,7 @@ LOCAL_LDLIBS := \
     $(VLC_BUILD_DIR)/src/.libs/libvlccore.a \
     $(VLC_BUILD_DIR)/compat/.libs/libcompat.a \
     $(VLC_CONTRIB_LDFLAGS) \
-    -ldl -lm -llog \
-    \
+    -ldl -lm -llog -lEGL -lGLESv2 \
     -Wl,-Bsymbolic
 LOCAL_CXXFLAGS := -std=c++17
 LOCAL_LDFLAGS += "-Wl,-z,max-page-size=16384"
