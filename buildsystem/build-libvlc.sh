@@ -276,6 +276,7 @@ VLC_CONTRIB_ARGS="\
     --disable-samplerate \
     --disable-schroedinger \
     --disable-sidplay2 \
+    --disable-sqlite \
     --disable-srt \
     --disable-vnc \
     --disable-vncclient \
