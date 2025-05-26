@@ -216,8 +216,10 @@ fi
 if [ "$AVLC_RELEASE" = 1 ]; then
     VLC_CFLAGS="${VLC_CFLAGS} -DNDEBUG "
     NDK_DEBUG=0
+    CMAKE_TYPE=RelWithDebInfo
 else
     NDK_DEBUG=1
+    CMAKE_TYPE=Debug
 fi
 
 ###############
@@ -739,7 +741,6 @@ $NDK_BUILD -C $LIBVLCJNI_SRC_DIR/libvlc \
     VLC_CONTRIB_LDFLAGS="$VLC_CONTRIB_LDFLAGS" \
     VLC_MODULES="$VLC_MODULES" \
     VLC_LDFLAGS="$VLC_LDFLAGS" \
-    VLC_BUILD_JNI="$AVLC_BUILD_JNI" \
     APP_BUILD_SCRIPT=jni/Android.mk \
     APP_PLATFORM=android-${ANDROID_API} \
     APP_ABI=${ANDROID_ABI} \
@@ -747,6 +748,22 @@ $NDK_BUILD -C $LIBVLCJNI_SRC_DIR/libvlc \
     NDK_TOOLCHAIN_VERSION=clang \
     NDK_DEBUG=${NDK_DEBUG}
 avlc_checkfail "ndk-build libvlc failed"
+
+if [ "$AVLC_BUILD_JNI" = "1" ]; then
+cmake -S $LIBVLCJNI_SRC_DIR/libvlc \
+    -DVLC_INSTALL_DIR="$VLC_BUILD_DIR/install" \
+    -B $LIBVLCJNI_SRC_DIR/build/jni/$ANDROID_ABI \
+    -DANDROID_PLATFORM=${ANDROID_API} \
+    -DANDROID_ABI=${ANDROID_ABI} \
+    -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+    -DCMAKE_BUILD_TYPE=${CMAKE_TYPE} \
+    -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=$LIBVLCJNI_SRC_DIR/libvlc/jni/libs/$ANDROID_ABI \
+    -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+    -G Ninja
+avlc_checkfail "CMake libvlcjni failed"
+cmake --build $LIBVLCJNI_SRC_DIR/build/jni/$ANDROID_ABI
+avlc_checkfail "ninja libvlcjni failed"
+fi
 
 # Remove gdbserver to avoid conflict with libvlcjni.so debug options
 rm -f $VLC_OUT_PATH/libs/${ANDROID_ABI}/gdb*
