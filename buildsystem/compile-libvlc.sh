@@ -20,6 +20,7 @@ while [ $# -gt 0 ]; do
         help|--help)
             echo "Use -a to set the ARCH"
             echo "Use --release to build in release mode"
+            echo "Use --static-cpp to use the static C++ runtime"
             exit 1
             ;;
         a|-a)
@@ -37,6 +38,9 @@ while [ $# -gt 0 ]; do
             ;;
         --no-jni)
             AVLC_BUILD_JNI=0
+            ;;
+        --static-cpp)
+            AVLC_STATIC_CXX=1
             ;;
     esac
     shift
@@ -184,6 +188,10 @@ fi
 VLC_CFLAGS="${VLC_CFLAGS} -fPIC -fdata-sections -ffunction-sections -funwind-tables \
  -fstack-protector-strong -no-canonical-prefixes"
 VLC_CXXFLAGS="-fexceptions -frtti"
+
+if [ "$AVLC_STATIC_CXX" = 1 ]; then
+    VLC_CXXFLAGS="$VLC_CXXFLAGS -static -static-libstdc++"
+fi
 
 # Release or not?
 if [ "$AVLC_RELEASE" = 1 ]; then
@@ -681,10 +689,16 @@ echo -e "cmake build vlc"
 
 touch $VLC_OUT_PATH/dummy.cpp
 
+if [ "$AVLC_STATIC_CXX" = 1 ]; then
+    VLC_APP_STL="c++_static"
+else
+    VLC_APP_STL="c++_shared"
+fi
+
 # requires Ninja 1.12 or 9941df614f2c08093eb76f5cfa402afbd7475a39
 cmake -S libvlc -B libvlc/build/jni/$ANDROID_ABI \
     -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
-    -DANDROID_ABI=${ANDROID_ABI} -DANDROID_PLATFORM=${ANDROID_API} -DCMAKE_BUILD_TYPE=${CMAKE_DEBUG} \
+    -DANDROID_ABI=${ANDROID_ABI} -DANDROID_PLATFORM=${ANDROID_API} -DCMAKE_BUILD_TYPE=${CMAKE_DEBUG} -DANDROID_STL=${VLC_APP_STL} \
     -G Ninja
 avlc_checkfail "CMake libvlc failed"
 cmake --build libvlc/build/jni/$ANDROID_ABI
@@ -694,7 +708,7 @@ echo -e "ndk-build libvlcjni"
 
 if [ ${AVLC_BUILD_JNI} = 1 ]; then
 $NDK_BUILD -C $LIBVLCJNI_SRC_DIR/libvlc \
-    APP_STL="c++_shared" \
+    APP_STL="${VLC_APP_STL}" \
     APP_CPPFLAGS="-frtti -fexceptions" \
     VLC_SRC_DIR="$VLC_SRC_DIR" \
     VLC_BUILD_DIR="$VLC_BUILD_DIR" \
