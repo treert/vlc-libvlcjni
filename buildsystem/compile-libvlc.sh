@@ -20,6 +20,7 @@ while [ $# -gt 0 ]; do
         help|--help)
             echo "Use -a to set the ARCH"
             echo "Use --release to build in release mode"
+            echo "Use --static-cpp to use the static C++ runtime"
             exit 1
             ;;
         a|-a)
@@ -37,6 +38,9 @@ while [ $# -gt 0 ]; do
             ;;
         --no-jni)
             AVLC_BUILD_JNI=0
+            ;;
+        --static-cpp)
+            AVLC_STATIC_CXX=1
             ;;
     esac
     shift
@@ -184,13 +188,21 @@ fi
 VLC_CFLAGS="${VLC_CFLAGS} -fPIC -fdata-sections -ffunction-sections -funwind-tables \
  -fstack-protector-strong -no-canonical-prefixes"
 VLC_CXXFLAGS="-fexceptions -frtti"
+VLC_LDFLAGS="-z max-page-size=16384"
+
+
+if [ "$AVLC_STATIC_CXX" = 1 ]; then
+    VLC_CXXFLAGS="$VLC_CXXFLAGS -static -static-libstdc++"
+fi
 
 # Release or not?
 if [ "$AVLC_RELEASE" = 1 ]; then
     VLC_CFLAGS="${VLC_CFLAGS} -DNDEBUG "
     NDK_DEBUG=0
+    CMAKE_DEBUG=RelWithDebInfo
 else
     NDK_DEBUG=1
+    CMAKE_DEBUG=Debug
 fi
 
 ###############
@@ -202,6 +214,7 @@ echo "API:        $ANDROID_API"
 echo "PATH:       $PATH"
 echo "VLC_CFLAGS:        ${VLC_CFLAGS}"
 echo "VLC_CXXFLAGS:      ${VLC_CXXFLAGS}"
+echo "VLC_LDFLAGS:       ${VLC_LDFLAGS}"
 
 if [ -z "$ANDROID_NDK" ]; then
     echo "Please set the ANDROID_NDK environment variable with its path."
@@ -476,8 +489,7 @@ mkdir -p $VLC_CONTRIB_DIR/lib/pkgconfig
 rm -f $VLC_CONTRIB_DIR/config.mak
 
 # gettext
-which autopoint >/dev/null
-if [ ! $? -eq 0 ];then
+if which autopoint >/dev/null; then
     VLC_CONTRIB_ARGS="$VLC_CONTRIB_ARGS --enable-gettext"
 else
     VLC_CONTRIB_ARGS="$VLC_CONTRIB_ARGS --disable-gettext"
@@ -507,6 +519,7 @@ else
 
     echo "EXTRA_CFLAGS=${VLC_CFLAGS}" >> $VLC_CONTRIB_DIR/config.mak
     echo "EXTRA_CXXFLAGS=${VLC_CXXFLAGS}" >> $VLC_CONTRIB_DIR/config.mak
+    echo "EXTRA_LDFLAGS=${VLC_LDFLAGS}" >> $VLC_CONTRIB_DIR/config.mak
     echo "CC=${CROSS_CLANG}" >> $VLC_CONTRIB_DIR/config.mak
     echo "CXX=${CROSS_CLANG}++" >> $VLC_CONTRIB_DIR/config.mak
     echo "AR=${CROSS_TOOLS}ar" >> $VLC_CONTRIB_DIR/config.mak
@@ -534,6 +547,12 @@ else
         avlc_checkfail "Creating prebuilt contribs package failed"
     fi
 fi
+
+# disable forced -lc++ in contribs
+PC_FILES=$(find ${VLC_CONTRIB_OUT_DIR}/lib/pkgconfig -type f -name '*.pc')
+for pcfile in ${PC_FILES}; do
+    sed -i.orig 's/ -lc++//' $pcfile
+done
 
 mkdir -p $VLC_BUILD_DIR
 
@@ -670,30 +689,34 @@ rm ${REDEFINED_VLC_MODULES_DIR}/syms
 # NDK-Build for libvlc.so #
 ###########################
 
-VLC_MODULES=$(avlc_find_modules ${REDEFINED_VLC_MODULES_DIR})
-VLC_CONTRIB_LDFLAGS=$(for i in $(/bin/ls $VLC_CONTRIB/lib/pkgconfig/*.pc); do avlc_pkgconfig --libs $i; done |xargs)
-
-# Lua contrib doesn't expose a pkg-config file with libvlc 3.x and is
-# not probed by the previous command in VLC_CONTRIB_LDFLAGS, so probe
-# whether it was detected or add it manually to the LDFLAGS.
-if ! avlc_pkgconfig --exists lua; then
-    VLC_CONTRIB_LDFLAGS="$VLC_CONTRIB_LDFLAGS '$VLC_CONTRIB/lib/liblua.a'"
-fi
-
-echo -e "ndk-build vlc"
+echo -e "cmake build vlc"
 
 touch $VLC_OUT_PATH/dummy.cpp
 
+if [ "$AVLC_STATIC_CXX" = 1 ]; then
+    VLC_APP_STL="c++_static"
+else
+    VLC_APP_STL="c++_shared"
+fi
+
+# requires Ninja 1.12 or 9941df614f2c08093eb76f5cfa402afbd7475a39
+cmake -S libvlc -B libvlc/build/jni/$ANDROID_ABI \
+    -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+    -DANDROID_ABI=${ANDROID_ABI} -DANDROID_PLATFORM=${ANDROID_API} -DCMAKE_BUILD_TYPE=${CMAKE_DEBUG} -DANDROID_STL=${VLC_APP_STL} \
+    -G Ninja
+avlc_checkfail "CMake libvlc failed"
+cmake --build libvlc/build/jni/$ANDROID_ABI
+avlc_checkfail "ninja libvlc failed"
+
+echo -e "ndk-build libvlcjni"
+
+if [ ${AVLC_BUILD_JNI} = 1 ]; then
 $NDK_BUILD -C $LIBVLCJNI_SRC_DIR/libvlc \
-    APP_STL="c++_shared" \
+    APP_STL="${VLC_APP_STL}" \
     APP_CPPFLAGS="-frtti -fexceptions" \
     VLC_SRC_DIR="$VLC_SRC_DIR" \
     VLC_BUILD_DIR="$VLC_BUILD_DIR" \
-    VLC_CONTRIB="$VLC_CONTRIB" \
-    VLC_CONTRIB_LDFLAGS="$VLC_CONTRIB_LDFLAGS" \
     VLC_MODULES="$VLC_MODULES" \
-    VLC_LDFLAGS="$VLC_LDFLAGS" \
-    VLC_BUILD_JNI="$AVLC_BUILD_JNI" \
     APP_BUILD_SCRIPT=jni/Android.mk \
     APP_PLATFORM=android-${ANDROID_API} \
     APP_ABI=${ANDROID_ABI} \
@@ -701,6 +724,14 @@ $NDK_BUILD -C $LIBVLCJNI_SRC_DIR/libvlc \
     NDK_TOOLCHAIN_VERSION=clang \
     NDK_DEBUG=${NDK_DEBUG}
 avlc_checkfail "ndk-build libvlc failed"
+fi
+
+# workaround for the wiping of libs folder when running ndk-build
+# TODO: remove when libvlcjni is built with CMake
+install libvlc/jni/cmake/$ANDROID_ABI/libvlc.so libvlc/jni/libs/$ANDROID_ABI/
+if [ "$AVLC_STATIC_CXX" != 1 ]; then
+    install libvlc/jni/cmake/$ANDROID_ABI/libc++_shared.so libvlc/jni/libs/$ANDROID_ABI/
+fi
 
 # Remove gdbserver to avoid conflict with libvlcjni.so debug options
 rm -f $VLC_OUT_PATH/libs/${ANDROID_ABI}/gdb*
