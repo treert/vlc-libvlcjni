@@ -48,21 +48,6 @@ public class VLCUtil {
         return errorMsg;
     }
 
-    public static String[] getABIList21() {
-        final String[] abis = Build.SUPPORTED_ABIS;
-        if (abis == null || abis.length == 0)
-            return getABIList();
-        return abis;
-    }
-
-    @SuppressWarnings("deprecation")
-    public static String[] getABIList() {
-        final String[] abis = new String[2];
-        abis[0] = android.os.Build.CPU_ABI;
-        abis[1] = android.os.Build.CPU_ABI2;
-        return abis;
-    }
-
     public static boolean hasCompatibleCPU(Context context) {
         // If already checked return cached result
         if (errorMsg != null || isCompatible) return isCompatible;
@@ -73,9 +58,7 @@ public class VLCUtil {
         int processors = 0;
 
         /* ABI */
-        String[] abis = getABIList21();
-
-        for (String abi : abis) {
+        for (String abi : Build.SUPPORTED_ABIS) {
             if (abi.equals("x86")) {
                 hasX86 = true;
             } else if (abi.equals("x86_64")) {
