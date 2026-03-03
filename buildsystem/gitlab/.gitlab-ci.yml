@@ -26,10 +26,13 @@ stages:
           export VLC_PREBUILT_CONTRIBS_URL="https://artifacts.videolan.org/vlc/android-${ARCH}/vlc-contrib-${TRIPLET}-${VLC_CONTRIB_SHA}.tar.bz2"
           if vlc/extras/ci/check-url.sh "$VLC_PREBUILT_CONTRIBS_URL"; then CONTRIB_FLAGS="--with-prebuilt-contribs"; fi
         fi
-        ./buildsystem/compile-libvlc.sh -a ${ARCH} $CONTRIB_FLAGS $CONFIG_ARGS
+        ./buildsystem/compile-libvlc.sh -a ${ARCH} $CONTRIB_FLAGS $CONFIG_ARGS --no-jni
 
         echo "sdk.dir=$ANDROID_SDK" > local.properties
-        gradle assembleDebug
+        echo "android.ndkPath=$ANDROID_NDK" >> local.properties
+        NDK_FULL_VERSION=$(grep -o '^Pkg.Revision.*[0-9]*.*' $ANDROID_NDK/source.properties |cut -d " " -f 3)
+        echo "android.ndkFullVersion=$NDK_FULL_VERSION" >> local.properties
+        gradle assembleDebug -PvlcLibABI=$ANDROID_ABI
 
     rules:
         # Explicitely refuse to build anything that would also trigger
@@ -52,30 +55,35 @@ build-libvlc-arm64:
     variables:
         ARCH: arm64
         TRIPLET: aarch64-linux-android
+        ANDROID_ABI: arm64-v8a
 
 build-libvlc-armv7:
     extends: .build-libvlc-base
     variables:
         ARCH: arm
         TRIPLET: arm-linux-androideabi
+        ANDROID_ABI: armeabi-v7a
 
 build-libvlc-x86:
     extends: .build-libvlc-base
     variables:
         ARCH: x86
         TRIPLET: i686-linux-android
+        ANDROID_ABI: x86
 
 build-libvlc-x86_64:
     extends: .build-libvlc-base
     variables:
         ARCH: x86_64
         TRIPLET: x86_64-linux-android
+        ANDROID_ABI: x86_64
 
 build-libvlc-arm64-static:
     extends: .build-libvlc-base
     variables:
         ARCH: arm64
         TRIPLET: aarch64-linux-android
+        ANDROID_ABI: arm64-v8a
         CONFIG_ARGS: --static-cpp
 
 build-libvlc-x86_64-static:
@@ -83,4 +91,5 @@ build-libvlc-x86_64-static:
     variables:
         ARCH: x86_64
         TRIPLET: x86_64-linux-android
+        ANDROID_ABI: x86_64
         CONFIG_ARGS: --static-cpp

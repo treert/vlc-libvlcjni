@@ -22,6 +22,18 @@ android {
     namespace = 'org.videolan'
 
     defaultConfig {
+        ndkVersion = rootProject.ext.toolchainNdkVersion
+        if (rootProject.ext.tooclchainNdkPath != null)
+            ndkPath = rootProject.ext.tooclchainNdkPath
+        externalNativeBuild {
+            cmake {
+                if (abisSelected != null)
+                    abiFilters.addAll(abisSelected)
+                // we need to set the C++ runtime that was used to build libvlc.so to copy it
+                arguments "-DANDROID_STL=c++_shared", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+            }
+        }
+
         resValue "string", "build_libvlc_revision", libvlc_revision
         resValue "string", "build_vlc_revision", vlc_revision
         tasks.whenTaskAdded { task ->
@@ -35,13 +47,18 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    externalNativeBuild {
+        cmake {
+            if (abisSelected != null)
+                path file('CMakeLists.txt')
+        }
+    }
+
     sourceSets {
         main {
-            jniLibs.srcDirs = [ 'jni/libs' ]
             jniLibs.srcDirs += "$vlcSrcDirs"
         }
         androidTest {
-            jniLibs.srcDirs = [ 'jni/libs' ]
             jniLibs.srcDirs += "$vlcSrcDirs"
         }
     }

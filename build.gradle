@@ -23,6 +23,26 @@ allprojects {
 
 ext {
     libvlcVersion = '4.0.0-eap23'
+    abisSelected = project.findProperty('selectABI') ? project.getProperty('selectABI').split(',').collect{it as String} : project.findProperty('vlcLibABI')
+    if (abisSelected == null) {
+        // automagically select the ABI's where the prebuilt libraries are available
+        def abis = []
+        ['x86_64', 'x86', 'armeabi-v7a', 'arm64-v8a'].each { abi_test ->
+            if (file('libvlc/jni/libs/' + abi_test + '/libvlc.so').exists())
+                abis.addAll(abi_test)
+        }
+        if (abis == [])
+            println 'No libvlc.so found for any ABI for minSdkVersion = ' + minSdkVersion
+        else
+            abisSelected = abis
+    }
+    Properties properties = new Properties()
+    properties.load(project.rootProject.file('local.properties').newDataInputStream())
+    ndkVersionVLC4 = '28.2.13676358'  // vlc-debian-android docker image
+    // default ndkVersion in android_plugin_version in 8.13.0: 27.0.12077973
+    // toolchainNdkVersion is ignored if android.ndkPath is set in local.properties
+    toolchainNdkVersion = properties.getProperty('android.ndkFullVersion') ?: ndkVersionVLC4
+    tooclchainNdkPath = properties.getProperty('android.ndkPath')
     androidxLegacyVersion = '1.0.0'
     androidxAnnotationVersion = '1.3.0'
 }
