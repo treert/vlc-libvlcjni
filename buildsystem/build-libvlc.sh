@@ -132,13 +132,6 @@ fi
 
 VLC_BUILD_DIR="$(cd $VLC_SRC_DIR/; pwd)/build-android-${TARGET_TUPLE}"
 
-if [ -z $VLC_TARBALLS ]; then
-    VLC_TARBALLS="$(cd $VLC_SRC_DIR/;pwd)/contrib/tarballs"
-fi
-if [ ! -d $VLC_TARBALLS ]; then
-    mkdir -p $VLC_TARBALLS
-fi
-
 VLC_OUT_PATH="$VLC_BUILD_DIR/ndk"
 mkdir -p $VLC_OUT_PATH
 
@@ -178,12 +171,6 @@ else
      VLC_CFLAGS="-g -O2"
 fi
 
-# cf. GLOBAL_CFLAGS from ${ANDROID_NDK}/build/core/default-build-commands.mk
-VLC_CFLAGS="${VLC_CFLAGS} -fPIC -fdata-sections -ffunction-sections -funwind-tables \
- -fstack-protector-strong -no-canonical-prefixes --start-no-unused-arguments -Wl,-z,max-page-size=16384 --end-no-unused-arguments"
-VLC_CXXFLAGS="-fexceptions -frtti --start-no-unused-arguments -Wl,-z,max-page-size=16384 --end-no-unused-arguments"
-VLC_LDFLAGS="-z max-page-size=16384"
-
 # Release or not?
 if [ "$AVLC_RELEASE" = 1 ]; then
     VLC_CFLAGS="${VLC_CFLAGS} -DNDEBUG "
@@ -191,6 +178,12 @@ if [ "$AVLC_RELEASE" = 1 ]; then
 else
     NDK_DEBUG=1
 fi
+
+# cf. GLOBAL_CFLAGS from ${ANDROID_NDK}/build/core/default-build-commands.mk
+VLC_CFLAGS="${VLC_CFLAGS} -fPIC -fdata-sections -ffunction-sections -funwind-tables \
+ -fstack-protector-strong -no-canonical-prefixes --start-no-unused-arguments -Wl,-z,max-page-size=16384 --end-no-unused-arguments"
+VLC_CXXFLAGS="${VLC_CFLAGS} -fexceptions -frtti"
+VLC_LDFLAGS="${VLC_LDFLAGS} -z max-page-size=16384"
 
 ###############
 # DISPLAY ABI #
@@ -262,12 +255,16 @@ avlc_pkgconfig()
 {
     # Enforce pkg-config files coming from VLC contribs
     PKG_CONFIG_PATH="$VLC_CONTRIB/lib/pkgconfig/" \
-    PKG_CONFIG_LIBDIR="$VLC_CONTRIB/lib/pkgconfig/" \
     pkg-config "$@"
 }
 
 avlc_build()
 {
+# Set PKG_CONFIG_LIBDIR to an empty string to prevent
+# pkg-config from finding dependencies on the build
+# machine, so that it only finds deps in contribs
+export PKG_CONFIG_LIBDIR=""
+
 ###########################
 # VLC BOOTSTRAP ARGUMENTS #
 ###########################
@@ -289,6 +286,7 @@ VLC_CONTRIB_ARGS="\
     --disable-samplerate \
     --disable-schroedinger \
     --disable-sidplay2 \
+    --disable-sqlite \
     --disable-srt \
     --disable-vnc \
     --disable-vncclient \
@@ -462,12 +460,10 @@ fi
 
 echo "Building the contribs"
 
-VLC_CONTRIB_DIR=$VLC_SRC_DIR/contrib/contrib-android-${TARGET_TUPLE}
+VLC_CONTRIB_DIR=$VLC_SRC_DIR/contrib/contrib-${TARGET_TUPLE}
 VLC_CONTRIB_OUT_DIR=$VLC_SRC_DIR/contrib/${TARGET_TUPLE}
 
 mkdir -p $VLC_CONTRIB_OUT_DIR/lib/pkgconfig
-avlc_gen_pc_file $VLC_CONTRIB_OUT_DIR/lib/pkgconfig EGL 1.1
-avlc_gen_pc_file $VLC_CONTRIB_OUT_DIR/lib/pkgconfig GLESv2 2
 
 mkdir -p $VLC_CONTRIB_DIR/lib/pkgconfig
 
@@ -514,9 +510,9 @@ if [ "$AVLC_USE_PREBUILT_CONTRIBS" -gt "0" ]; then
         avlc_checkfail "Fetching prebuilt contribs from ${VLC_PREBUILT_CONTRIBS_URL} failed"
     fi
     # list packages to be built
-    make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" list
+    make -C $VLC_CONTRIB_DIR list
     # build native tools
-    make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" tools
+    make -C $VLC_CONTRIB_DIR tools
 else
     # Some libraries have arm assembly which won't build in thumb mode
     # We append -marm to the CFLAGS of these libs to disable thumb mode
@@ -535,14 +531,14 @@ else
     echo "STRIP=${CROSS_TOOLS}strip" >> $VLC_CONTRIB_DIR/config.mak
 
     # list packages to be built
-    make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" list
+    make -C $VLC_CONTRIB_DIR list
 
-    make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" $MAKEFLAGS fetch
+    make -C $VLC_CONTRIB_DIR $MAKEFLAGS fetch
     avlc_checkfail "contribs: make fetch failed"
 
     #export the PATH
     # Make
-    make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" $MAKEFLAGS -k || make -C $VLC_CONTRIB_DIR TARBALLS="$VLC_TARBALLS" $MAKEFLAGS -j1
+    make -C $VLC_CONTRIB_DIR $MAKEFLAGS -k || make -C $VLC_CONTRIB_DIR $MAKEFLAGS -j1
     avlc_checkfail "contribs: make failed"
 
     # Make prebuilt contribs package
@@ -581,7 +577,7 @@ if [ ! -e $VLC_BUILD_DIR/config.h -o "$AVLC_RELEASE" = 1 ]; then
     BEFORE_VLC_BUILD_DIR=$(pwd -P)
     cd $VLC_BUILD_DIR
     CFLAGS="${VLC_CFLAGS}" \
-    CXXFLAGS="${VLC_CFLAGS} ${VLC_CXXFLAGS}" \
+    CXXFLAGS="${VLC_CXXFLAGS}" \
     CC="${CROSS_CLANG}" \
     CXX="${CROSS_CLANG}++" \
     NM="${CROSS_TOOLS}nm" \
@@ -589,7 +585,6 @@ if [ ! -e $VLC_BUILD_DIR/config.h -o "$AVLC_RELEASE" = 1 ]; then
     RANLIB="${CROSS_TOOLS}ranlib" \
     AR="${CROSS_TOOLS}ar" \
     AS="${CROSS_TOOLS}as" \
-    PKG_CONFIG_LIBDIR=$VLC_SRC_DIR/contrib/$TARGET_TUPLE/lib/pkgconfig \
     ../configure --host=$TARGET_TUPLE \
         --with-contrib=${VLC_SRC_DIR}/contrib/${TARGET_TUPLE} \
         --prefix=${VLC_BUILD_DIR}/install/ \
@@ -648,20 +643,6 @@ avlc_add_lib_to_redefine() {
     avlc_add_symbol_to_redefine "$("${CROSS_TOOLS}nm" -g $(avlc_find_lib ${VLC_BUILD_DIR} $1) | grep ' T ' | cut -f3 -d ' ')"
 }
 
-# Generic symbols
-avlc_add_symbol_to_redefine AccessOpen
-avlc_add_symbol_to_redefine AccessClose
-avlc_add_symbol_to_redefine StreamOpen
-avlc_add_symbol_to_redefine StreamClose
-avlc_add_symbol_to_redefine OpenDemux
-avlc_add_symbol_to_redefine CloseDemux
-avlc_add_symbol_to_redefine DemuxOpen
-avlc_add_symbol_to_redefine DemuxClose
-avlc_add_symbol_to_redefine OpenFilter
-avlc_add_symbol_to_redefine CloseFilter
-avlc_add_symbol_to_redefine Open
-avlc_add_symbol_to_redefine Close
-
 #libvlc_json
 avlc_add_symbol_to_redefine json_read
 avlc_add_symbol_to_redefine json_parse_error
@@ -692,7 +673,7 @@ EOF
     BUILTINS="$BUILTINS vlc_entry__$name,\n";
 done;
 BUILTINS="$BUILTINS NULL\n};\n"; \
-printf "/* Autogenerated from the list of modules */\n#include <unistd.h>\n$DEFINITION\n$BUILTINS\n" > $VLC_OUT_PATH/libvlcjni-modules.c
+printf "/* Autogenerated from the list of modules */\n#include <unistd.h>\n$DEFINITION\n$BUILTINS\n" > $VLC_OUT_PATH/libvlc-modules.c
 
 DEFINITION=""
 BUILTINS="const void *libvlc_functions[] = {\n";
@@ -702,7 +683,7 @@ do
     BUILTINS="$BUILTINS $func,\n";
 done
 BUILTINS="$BUILTINS NULL\n};\n"; \
-printf "/* Autogenerated from the list of modules */\n#include <unistd.h>\n$DEFINITION\n$BUILTINS\n" > $VLC_OUT_PATH/libvlcjni-symbols.c
+printf "/* Autogenerated from the list of modules */\n#include <unistd.h>\n$DEFINITION\n$BUILTINS\n" > $VLC_OUT_PATH/libvlc-symbols.c
 
 rm ${REDEFINED_VLC_MODULES_DIR}/syms
 
@@ -711,7 +692,7 @@ rm ${REDEFINED_VLC_MODULES_DIR}/syms
 ###########################
 
 VLC_MODULES=$(avlc_find_modules ${REDEFINED_VLC_MODULES_DIR})
-VLC_CONTRIB_LDFLAGS=$(cd $VLC_CONTRIB/lib/pkgconfig; avlc_pkgconfig --libs $(ls *.pc  | sed -e 's/\.pc$//' | xargs))
+VLC_CONTRIB_LDLIBS=$(cd $VLC_CONTRIB/lib/pkgconfig; avlc_pkgconfig --libs $(ls *.pc  | sed -e 's/\.pc$//' | xargs))
 
 if [ "$AVLC_STATIC_CXX" = 1 ]; then
     VLC_APP_STL="c++_static"
@@ -727,7 +708,7 @@ $NDK_BUILD -C $LIBVLCJNI_ROOT/libvlc \
     VLC_SRC_DIR="$VLC_SRC_DIR" \
     VLC_BUILD_DIR="$VLC_BUILD_DIR" \
     VLC_CONTRIB="$VLC_CONTRIB" \
-    VLC_CONTRIB_LDFLAGS="$VLC_CONTRIB_LDFLAGS" \
+    VLC_CONTRIB_LDLIBS="$VLC_CONTRIB_LDLIBS" \
     VLC_MODULES="$VLC_MODULES" \
     APP_BUILD_SCRIPT=jni/libvlc.mk \
     APP_PLATFORM=android-${ANDROID_API} \
