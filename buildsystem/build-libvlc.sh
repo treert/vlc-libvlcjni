@@ -563,11 +563,11 @@ mkdir -p $VLC_BUILD_DIR
 # CONFIGURE #
 #############
 
-# android APIs < 26 have empty sys/shm.h headers that triggers shm detection
-# but it doesn't have any shm functions and/or symbols.
 # Pass as configure argument so autoconf reliably honours the override.
 VLC_CONFIGURE_OVERRIDES=""
 if [ ${ANDROID_API} -lt "26" ]; then
+    # android APIs < 26 have empty sys/shm.h headers that triggers shm detection
+    # but it doesn't have any shm functions and/or symbols.
     VLC_CONFIGURE_OVERRIDES="ac_cv_header_sys_shm_h=no"
 fi
 
