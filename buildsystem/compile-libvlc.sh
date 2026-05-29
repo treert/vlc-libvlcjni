@@ -486,11 +486,10 @@ fi
 echo "Building the contribs"
 
 VLC_CONTRIB_DIR=$VLC_SRC_DIR/contrib/contrib-android-${TARGET_TUPLE}
-VLC_CONTRIB_OUT_DIR=$VLC_SRC_DIR/contrib/${TARGET_TUPLE}
 
-mkdir -p $VLC_CONTRIB_OUT_DIR/lib/pkgconfig
-avlc_gen_pc_file $VLC_CONTRIB_OUT_DIR/lib/pkgconfig EGL 1.1
-avlc_gen_pc_file $VLC_CONTRIB_OUT_DIR/lib/pkgconfig GLESv2 2
+mkdir -p $VLC_CONTRIB/lib/pkgconfig
+avlc_gen_pc_file $VLC_CONTRIB/lib/pkgconfig EGL 1.1
+avlc_gen_pc_file $VLC_CONTRIB/lib/pkgconfig GLESv2 2
 
 mkdir -p $VLC_CONTRIB_DIR/lib/pkgconfig
 
@@ -575,7 +574,7 @@ else
 fi
 
 # disable forced -lc++ in contribs
-PC_FILES=$(find ${VLC_CONTRIB_OUT_DIR}/lib/pkgconfig -type f -name '*.pc')
+PC_FILES=$(find ${VLC_CONTRIB}/lib/pkgconfig -type f -name '*.pc')
 for pcfile in ${PC_FILES}; do
     sed -i.orig 's/ -lc++//' $pcfile
     rm -f $pcfile.orig
