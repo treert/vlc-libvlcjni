@@ -622,11 +622,11 @@ if [ ! -e $VLC_BUILD_DIR/config.h -o "$AVLC_RELEASE" = 1 ]; then
     RANLIB="${CROSS_TOOLS}ranlib" \
     AR="${CROSS_TOOLS}ar" \
     AS="${CROSS_TOOLS}as" \
-    PKG_CONFIG_LIBDIR=$VLC_SRC_DIR/contrib/$TARGET_TUPLE/lib/pkgconfig \
-    PKG_CONFIG_PATH=$VLC_SRC_DIR/contrib/$TARGET_TUPLE/lib/pkgconfig \
+    PKG_CONFIG_LIBDIR=${VLC_CONTRIB}/lib/pkgconfig \
+    PKG_CONFIG_PATH=${VLC_CONTRIB}/lib/pkgconfig \
     PATH=../contrib/bin:$PATH \
     sh ../configure --host=$TARGET_TUPLE \
-        --with-contrib=${VLC_SRC_DIR}/contrib/${TARGET_TUPLE} \
+        --with-contrib=${VLC_CONTRIB} \
         --prefix=${VLC_BUILD_DIR}/install/ \
         ${EXTRA_PARAMS} ${VLC_CONFIGURE_ARGS} ${VLC_CONFIGURE_DEBUG} \
     )
