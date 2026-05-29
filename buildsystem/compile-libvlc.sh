@@ -466,7 +466,7 @@ avlc_checkfail "buildsystem tools: bootstrap failed"
 make -C $VLC_SRC_DIR/extras/tools $MAKEFLAGS
 avlc_checkfail "buildsystem tools: make failed"
 
-VLC_CONTRIB="$VLC_SRC_DIR/contrib/$TARGET_TUPLE"
+VLC_CONTRIB="$VLC_SRC_DIR/contrib/${TARGET_TUPLE}${ANDROID_API}"
 
 
 #############
@@ -522,7 +522,7 @@ esac
 
 export USE_FFMPEG=1
 (cd $VLC_CONTRIB_DIR && ANDROID_ABI=${ANDROID_ABI} ANDROID_API=${ANDROID_API} \
-    ../bootstrap --host=${TARGET_TUPLE} ${VLC_CONTRIB_ARGS})
+    ../bootstrap --host=${TARGET_TUPLE}${ANDROID_API} ${VLC_CONTRIB_ARGS})
 avlc_checkfail "contribs: bootstrap failed"
 
 if [ "$AVLC_USE_PREBUILT_CONTRIBS" -gt "0" ]; then
@@ -627,7 +627,7 @@ if [ ! -e $VLC_BUILD_DIR/config.h -o "$AVLC_RELEASE" = 1 ]; then
     PKG_CONFIG_LIBDIR=${VLC_CONTRIB}/lib/pkgconfig \
     PKG_CONFIG_PATH=${VLC_CONTRIB}/lib/pkgconfig \
     PATH=../contrib/bin:$PATH \
-    sh ../configure --host=$TARGET_TUPLE \
+    sh ../configure --host=${TARGET_TUPLE}${ANDROID_API} \
         --with-contrib=${VLC_CONTRIB} \
         --prefix=${VLC_BUILD_DIR}/install/ \
         ${EXTRA_PARAMS} ${VLC_CONFIGURE_ARGS} ${VLC_CONFIGURE_DEBUG} \
