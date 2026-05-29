@@ -551,6 +551,8 @@ else
     echo "AS=${CROSS_TOOLS}as" >> $VLC_CONTRIB_DIR/config.mak
     echo "RANLIB=${CROSS_TOOLS}ranlib" >> $VLC_CONTRIB_DIR/config.mak
     echo "LD=${CROSS_TOOLS}ld" >> $VLC_CONTRIB_DIR/config.mak
+    echo "NM=${CROSS_TOOLS}nm" >> $VLC_CONTRIB_DIR/config.mak
+    echo "STRIP=${CROSS_TOOLS}strip" >> $VLC_CONTRIB_DIR/config.mak
 
     # fix modplug endianess check (narrowing error)
     export ac_cv_c_bigendian=no
