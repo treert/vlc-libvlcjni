@@ -1,7 +1,7 @@
-From 5270a00065183eb964e73907a57b741b8e6e76ab Mon Sep 17 00:00:00 2001
-Message-ID: <5270a00065183eb964e73907a57b741b8e6e76ab.1780042306.git.robux4@ycbcr.xyz>
-In-Reply-To: <cf35e98806875d7f5e37562ef19672dea509df12.1780042306.git.robux4@ycbcr.xyz>
-References: <cf35e98806875d7f5e37562ef19672dea509df12.1780042306.git.robux4@ycbcr.xyz>
+From d3a5547765ae8979e1c15597a6219c1b01af1f75 Mon Sep 17 00:00:00 2001
+Message-ID: <d3a5547765ae8979e1c15597a6219c1b01af1f75.1780661662.git.robux4@ycbcr.xyz>
+In-Reply-To: <26768205cfdccdcf7e62cc08f8750671ccf5fed1.1780661662.git.robux4@ycbcr.xyz>
+References: <26768205cfdccdcf7e62cc08f8750671ccf5fed1.1780661662.git.robux4@ycbcr.xyz>
 From: Alaric Senat <dev.asenat@posteo.net>
 Date: Tue, 4 Oct 2022 14:19:02 +0200
 Subject: [PATCH 19/20] upnp: android: implement net-intf priority

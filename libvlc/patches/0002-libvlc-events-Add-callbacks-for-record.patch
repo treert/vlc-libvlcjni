@@ -1,7 +1,7 @@
-From 2aff530c70560dc5b666f22f8d90215bcfb234d0 Mon Sep 17 00:00:00 2001
-Message-ID: <2aff530c70560dc5b666f22f8d90215bcfb234d0.1780042306.git.robux4@ycbcr.xyz>
-In-Reply-To: <cf35e98806875d7f5e37562ef19672dea509df12.1780042306.git.robux4@ycbcr.xyz>
-References: <cf35e98806875d7f5e37562ef19672dea509df12.1780042306.git.robux4@ycbcr.xyz>
+From 404e9e93956e202f24c068e901e558daa2405b6b Mon Sep 17 00:00:00 2001
+Message-ID: <404e9e93956e202f24c068e901e558daa2405b6b.1780661662.git.robux4@ycbcr.xyz>
+In-Reply-To: <26768205cfdccdcf7e62cc08f8750671ccf5fed1.1780661662.git.robux4@ycbcr.xyz>
+References: <26768205cfdccdcf7e62cc08f8750671ccf5fed1.1780661662.git.robux4@ycbcr.xyz>
 From: Soomin Lee <bubu@mikan.io>
 Date: Thu, 27 Sep 2018 18:40:39 +0200
 Subject: [PATCH 02/20] libvlc: events: Add callbacks for record
