@@ -34,4 +34,6 @@ ext {
     libvlcVersion = '3.7.2'
     androidxLegacyVersion = '1.0.0'
     androidxAnnotationVersion = '1.7.1'
+
+    targetJVM = JavaVersion.VERSION_1_8
 }
