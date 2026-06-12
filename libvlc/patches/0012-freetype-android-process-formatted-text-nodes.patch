@@ -1,7 +1,7 @@
-From 2e13a10c93c31a36b35e220f9b1aeca0078f2ec6 Mon Sep 17 00:00:00 2001
-Message-ID: <2e13a10c93c31a36b35e220f9b1aeca0078f2ec6.1780042306.git.robux4@ycbcr.xyz>
-In-Reply-To: <cf35e98806875d7f5e37562ef19672dea509df12.1780042306.git.robux4@ycbcr.xyz>
-References: <cf35e98806875d7f5e37562ef19672dea509df12.1780042306.git.robux4@ycbcr.xyz>
+From cb90799cc52da06e96ca893167f524425899ee7c Mon Sep 17 00:00:00 2001
+Message-ID: <cb90799cc52da06e96ca893167f524425899ee7c.1780661662.git.robux4@ycbcr.xyz>
+In-Reply-To: <26768205cfdccdcf7e62cc08f8750671ccf5fed1.1780661662.git.robux4@ycbcr.xyz>
+References: <26768205cfdccdcf7e62cc08f8750671ccf5fed1.1780661662.git.robux4@ycbcr.xyz>
 From: Francois Cartegnie <fcvlcdev@free.fr>
 Date: Thu, 2 Dec 2021 10:06:28 +0100
 Subject: [PATCH 12/20] freetype: android: process formatted text nodes

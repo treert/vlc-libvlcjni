@@ -466,7 +466,7 @@ avlc_checkfail "buildsystem tools: bootstrap failed"
 make -C $VLC_SRC_DIR/extras/tools $MAKEFLAGS
 avlc_checkfail "buildsystem tools: make failed"
 
-VLC_CONTRIB="$VLC_SRC_DIR/contrib/$TARGET_TUPLE"
+VLC_CONTRIB="$VLC_SRC_DIR/contrib/${TARGET_TUPLE}${ANDROID_API}"
 
 
 #############
@@ -486,11 +486,10 @@ fi
 echo "Building the contribs"
 
 VLC_CONTRIB_DIR=$VLC_SRC_DIR/contrib/contrib-android-${TARGET_TUPLE}
-VLC_CONTRIB_OUT_DIR=$VLC_SRC_DIR/contrib/${TARGET_TUPLE}
 
-mkdir -p $VLC_CONTRIB_OUT_DIR/lib/pkgconfig
-avlc_gen_pc_file $VLC_CONTRIB_OUT_DIR/lib/pkgconfig EGL 1.1
-avlc_gen_pc_file $VLC_CONTRIB_OUT_DIR/lib/pkgconfig GLESv2 2
+mkdir -p $VLC_CONTRIB/lib/pkgconfig
+avlc_gen_pc_file $VLC_CONTRIB/lib/pkgconfig EGL 1.1
+avlc_gen_pc_file $VLC_CONTRIB/lib/pkgconfig GLESv2 2
 
 mkdir -p $VLC_CONTRIB_DIR/lib/pkgconfig
 
@@ -523,7 +522,7 @@ esac
 
 export USE_FFMPEG=1
 (cd $VLC_CONTRIB_DIR && ANDROID_ABI=${ANDROID_ABI} ANDROID_API=${ANDROID_API} \
-    ../bootstrap --host=${TARGET_TUPLE} ${VLC_CONTRIB_ARGS})
+    ../bootstrap --host=${TARGET_TUPLE}${ANDROID_API} ${VLC_CONTRIB_ARGS})
 avlc_checkfail "contribs: bootstrap failed"
 
 if [ "$AVLC_USE_PREBUILT_CONTRIBS" -gt "0" ]; then
@@ -552,6 +551,8 @@ else
     echo "AS=${CROSS_TOOLS}as" >> $VLC_CONTRIB_DIR/config.mak
     echo "RANLIB=${CROSS_TOOLS}ranlib" >> $VLC_CONTRIB_DIR/config.mak
     echo "LD=${CROSS_TOOLS}ld" >> $VLC_CONTRIB_DIR/config.mak
+    echo "NM=${CROSS_TOOLS}nm" >> $VLC_CONTRIB_DIR/config.mak
+    echo "STRIP=${CROSS_TOOLS}strip" >> $VLC_CONTRIB_DIR/config.mak
 
     # fix modplug endianess check (narrowing error)
     export ac_cv_c_bigendian=no
@@ -575,7 +576,7 @@ else
 fi
 
 # disable forced -lc++ in contribs
-PC_FILES=$(find ${VLC_CONTRIB_OUT_DIR}/lib/pkgconfig -type f -name '*.pc')
+PC_FILES=$(find ${VLC_CONTRIB}/lib/pkgconfig -type f -name '*.pc')
 for pcfile in ${PC_FILES}; do
     sed -i.orig 's/ -lc++//' $pcfile
     rm -f $pcfile.orig
@@ -623,11 +624,11 @@ if [ ! -e $VLC_BUILD_DIR/config.h -o "$AVLC_RELEASE" = 1 ]; then
     RANLIB="${CROSS_TOOLS}ranlib" \
     AR="${CROSS_TOOLS}ar" \
     AS="${CROSS_TOOLS}as" \
-    PKG_CONFIG_LIBDIR=$VLC_SRC_DIR/contrib/$TARGET_TUPLE/lib/pkgconfig \
-    PKG_CONFIG_PATH=$VLC_SRC_DIR/contrib/$TARGET_TUPLE/lib/pkgconfig \
+    PKG_CONFIG_LIBDIR=${VLC_CONTRIB}/lib/pkgconfig \
+    PKG_CONFIG_PATH=${VLC_CONTRIB}/lib/pkgconfig \
     PATH=../contrib/bin:$PATH \
-    sh ../configure --host=$TARGET_TUPLE --build=x86_64-unknown-linux \
-        --with-contrib=${VLC_SRC_DIR}/contrib/${TARGET_TUPLE} \
+    sh ../configure --host=${TARGET_TUPLE}${ANDROID_API} \
+        --with-contrib=${VLC_CONTRIB} \
         --prefix=${VLC_BUILD_DIR}/install/ \
         ${EXTRA_PARAMS} ${VLC_CONFIGURE_ARGS} ${VLC_CONFIGURE_DEBUG} \
     )

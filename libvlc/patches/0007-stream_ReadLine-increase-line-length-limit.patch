@@ -1,7 +1,7 @@
-From 17d1f3e65912cccb3ce09cc5b8c4f34c22d0a819 Mon Sep 17 00:00:00 2001
-Message-ID: <17d1f3e65912cccb3ce09cc5b8c4f34c22d0a819.1780042306.git.robux4@ycbcr.xyz>
-In-Reply-To: <cf35e98806875d7f5e37562ef19672dea509df12.1780042306.git.robux4@ycbcr.xyz>
-References: <cf35e98806875d7f5e37562ef19672dea509df12.1780042306.git.robux4@ycbcr.xyz>
+From d89bcb4d75830283a2e6e961b7e52010a93dddc5 Mon Sep 17 00:00:00 2001
+Message-ID: <d89bcb4d75830283a2e6e961b7e52010a93dddc5.1780661662.git.robux4@ycbcr.xyz>
+In-Reply-To: <26768205cfdccdcf7e62cc08f8750671ccf5fed1.1780661662.git.robux4@ycbcr.xyz>
+References: <26768205cfdccdcf7e62cc08f8750671ccf5fed1.1780661662.git.robux4@ycbcr.xyz>
 From: Pierre Ynard <linkfanel@yahoo.fr>
 Date: Mon, 20 Jul 2020 13:11:34 +0200
 Subject: [PATCH 07/20] stream_ReadLine: increase line length limit

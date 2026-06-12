@@ -1,7 +1,7 @@
-From cff578aedf58dccb481a7b38d5485edb6a6e6615 Mon Sep 17 00:00:00 2001
-Message-ID: <cff578aedf58dccb481a7b38d5485edb6a6e6615.1780042306.git.robux4@ycbcr.xyz>
-In-Reply-To: <cf35e98806875d7f5e37562ef19672dea509df12.1780042306.git.robux4@ycbcr.xyz>
-References: <cf35e98806875d7f5e37562ef19672dea509df12.1780042306.git.robux4@ycbcr.xyz>
+From f7e887d94efd3c3d0594196cb8f4029e1bc6e2f1 Mon Sep 17 00:00:00 2001
+Message-ID: <f7e887d94efd3c3d0594196cb8f4029e1bc6e2f1.1780661662.git.robux4@ycbcr.xyz>
+In-Reply-To: <26768205cfdccdcf7e62cc08f8750671ccf5fed1.1780661662.git.robux4@ycbcr.xyz>
+References: <26768205cfdccdcf7e62cc08f8750671ccf5fed1.1780661662.git.robux4@ycbcr.xyz>
 From: Soomin Lee <bubu@mikan.io>
 Date: Wed, 31 Oct 2018 10:08:55 +0100
 Subject: [PATCH 05/20] libvlc: media_player: Add record method
