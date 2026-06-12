@@ -42,3 +42,6 @@ add_library(vlcjni
         ${CMAKE_CURRENT_SOURCE_DIR}/jni/std_logger.c)
 
 target_link_libraries(vlcjni vlc ${LOG_LIB})
+
+target_compile_options(vlcjni PRIVATE "-fdata-sections" PRIVATE "-ffunction-sections")
+target_link_options(vlcjni PRIVATE "-Wl,--gc-sections")
