@@ -278,7 +278,6 @@ VLC_CONTRIB_ARGS="\
     --disable-caca \
     --disable-chromaprint \
     --disable-faad2 \
-    --disable-fontconfig \
     --disable-goom \
     --disable-kate \
     --disable-libmpeg2 \
