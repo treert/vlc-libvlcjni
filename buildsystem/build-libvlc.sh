@@ -287,7 +287,6 @@ VLC_CONTRIB_ARGS="\
     --disable-mpcdec \
     --disable-rav1e \
     --disable-samplerate \
-    --disable-schroedinger \
     --disable-sidplay2 \
     --disable-srt \
     --disable-vnc \
@@ -337,7 +336,6 @@ VLC_CONFIGURE_ARGS="\
     --disable-pulse \
     --disable-qt \
     --disable-samplerate \
-    --disable-schroedinger \
     --disable-shared \
     --disable-sid \
     --disable-skins2 \
