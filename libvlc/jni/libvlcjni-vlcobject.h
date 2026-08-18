@@ -26,9 +26,6 @@
 
 #include <jni.h>
 #include <vlc/vlc.h>
-#include <vlc/libvlc_media_list.h>
-#include <vlc/libvlc_media_discoverer.h>
-#include <vlc/libvlc_renderer_discoverer.h>
 #include <vlc/libvlc_version.h>
 
 #include "utils.h"
