@@ -12,7 +12,6 @@ while [ $# -gt 0 ]; do
         help|--help)
             echo "Use -a to set the ARCH"
             echo "Use --release to build in release mode"
-            echo "Use --static-cpp use static C++ runtime"
             exit 1
             ;;
         a|-a)
@@ -21,9 +20,6 @@ while [ $# -gt 0 ]; do
             ;;
         release|--release)
             AVLC_RELEASE=1
-            ;;
-        --static-cpp)
-            AVLC_STATIC_CXX=1
             ;;
     esac
     shift
@@ -94,36 +90,15 @@ VLC_BUILD_DIR="$(cd $VLC_SRC_DIR/; pwd)/build-android-${TARGET_TUPLE}"
 VLC_OUT_PATH="$VLC_BUILD_DIR/ndk"
 mkdir -p $VLC_OUT_PATH
 
-#################
-# NDK TOOLCHAIN #
-#################
-host_tag=""
-case $(uname | tr '[:upper:]' '[:lower:]') in
-  linux*)   host_tag="linux" ;;
-  darwin*)  host_tag="darwin" ;;
-  msys*)    host_tag="windows" ;;
-  *)        echo "host OS not handled"; exit 1 ;;
-esac
-NDK_TOOLCHAIN_DIR=${ANDROID_NDK}/toolchains/llvm/prebuilt/${host_tag}-x86_64
-NDK_TOOLCHAIN_PATH=${NDK_TOOLCHAIN_DIR}/bin
-
-export PATH="${NDK_TOOLCHAIN_PATH}:${PATH}"
-NDK_BUILD=$ANDROID_NDK/ndk-build
-if [ ! -z "$MSYSTEM_PREFIX" ] ; then
-    # The make.exe and awk.exe from the toolchain don't work in msys
-    export PATH="$MSYSTEM_PREFIX/bin:/usr/bin:${NDK_TOOLCHAIN_PATH}:${PATH}"
-    NDK_BUILD=$NDK_BUILD.cmd
-fi
-
 ##########
 # CFLAGS #
 ##########
 
 # Release or not?
 if [ "$AVLC_RELEASE" = 1 ]; then
-    NDK_DEBUG=0
+    CMAKE_TYPE=RelWithDebInfo
 else
-    NDK_DEBUG=1
+    CMAKE_TYPE=Debug
 fi
 
 ###############
@@ -148,12 +123,6 @@ if [ -z "$ANDROID_ABI" ]; then
     exit 1
 fi
 
-if [ "$AVLC_STATIC_CXX" = 1 ]; then
-    VLC_APP_STL="c++_static"
-else
-    VLC_APP_STL="c++_shared"
-fi
-
 avlc_checkfail()
 {
     if [ ! $? -eq 0 ];then
@@ -165,16 +134,19 @@ avlc_checkfail()
 avlc_build()
 {
 
-$NDK_BUILD -C $LIBVLCJNI_ROOT/libvlc \
-    APP_STL="$VLC_APP_STL" \
-    VLC_SRC_DIR="$VLC_SRC_DIR" \
-    APP_BUILD_SCRIPT=jni/libvlcjni.mk \
-    APP_PLATFORM=android-${ANDROID_API} \
-    APP_ABI=${ANDROID_ABI} \
-    NDK_PROJECT_PATH=jni \
-    NDK_TOOLCHAIN_VERSION=clang \
-    NDK_DEBUG=${NDK_DEBUG}
-avlc_checkfail "ndk-build libvlcjni failed"
+cmake -S $LIBVLCJNI_ROOT/libvlc \
+    -DVLC_INSTALL_DIR="$VLC_BUILD_DIR/install" \
+    -B $LIBVLCJNI_ROOT/build/jni/$ANDROID_ABI \
+    -DANDROID_PLATFORM=${ANDROID_API} \
+    -DANDROID_ABI=${ANDROID_ABI} \
+    -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+    -DCMAKE_BUILD_TYPE=${CMAKE_TYPE} \
+    -DCMAKE_LIBRARY_OUTPUT_DIRECTORY=$LIBVLCJNI_ROOT/libvlc/jni/libs/$ANDROID_ABI \
+    -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON \
+    -G Ninja
+avlc_checkfail "CMake libvlcjni failed"
+cmake --build $LIBVLCJNI_ROOT/build/jni/$ANDROID_ABI
+avlc_checkfail "ninja libvlcjni failed"
 
 # Remove gdbserver to avoid conflict with libvlcjni.so debug options
 rm -f $VLC_OUT_PATH/libs/${ANDROID_ABI}/gdb*
