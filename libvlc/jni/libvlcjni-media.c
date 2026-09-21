@@ -386,6 +386,31 @@ Java_org_videolan_libvlc_Media_nativeGetMeta(JNIEnv *env, jobject thiz, jint id)
     return jmeta;
 }
 
+jstring
+Java_org_videolan_libvlc_Media_nativeGetMetaExtra(JNIEnv *env, jobject thiz, jstring jname)
+{
+    vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
+    const char *psz_name;
+    char *psz_val;
+    jstring jval = NULL;
+
+    if (!p_obj || !jname)
+        return NULL;
+
+    psz_name = (*env)->GetStringUTFChars(env, jname, 0);
+    if (!psz_name)
+        return NULL;
+
+    psz_val = libvlc_media_get_meta_extra(p_obj->u.p_m, psz_name);
+    (*env)->ReleaseStringUTFChars(env, jname, psz_name);
+
+    if (psz_val) {
+        jval = vlcNewStringUTF(env, psz_val);
+        free(psz_val);
+    }
+    return jval;
+}
+
 jobject
 media_track_to_jobject(JNIEnv *env, libvlc_media_track_t *p_tracks)
 {

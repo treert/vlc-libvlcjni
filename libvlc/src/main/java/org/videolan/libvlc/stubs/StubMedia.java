@@ -99,6 +99,11 @@ public class StubMedia extends StubVLCObject<IMedia.Event> implements IMedia {
         return getMeta(id);
     }
 
+    @Override
+    public String getMetaExtra(String name) {
+        return null;
+    }
+
     private String getTitle() {
         if ("file".equals(mUri.getScheme())) {
             return mUri.getLastPathSegment();

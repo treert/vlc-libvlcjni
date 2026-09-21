@@ -28,7 +28,6 @@ import androidx.annotation.Nullable;
 import org.videolan.libvlc.interfaces.ILibVLC;
 import org.videolan.libvlc.interfaces.IMedia;
 import org.videolan.libvlc.interfaces.IMediaList;
-import org.videolan.libvlc.util.AndroidUtil;
 import org.videolan.libvlc.util.VLCUtil;
 
 import java.io.FileDescriptor;
@@ -352,10 +351,10 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     /**
      * Get the list of tracks for a given type
      *
-     * @param type type defined by {@link Media.Track.Type}
+     * @param type type defined by {@link Track.Type}
      * @return a track array or null. Each tracks can be casted to {@link
-     * Media.VideoTrack}, {@link Media.AudioTrack}, {@link
-     * Media.SubtitleTrack}, or {@link Media.UnknownTrack} depending on {@link
+     * VideoTrack}, {@link AudioTrack}, {@link
+     * SubtitleTrack}, or {@link UnknownTrack} depending on {@link
      * Media.type}
      */
     public Track[] getTracks(int type) {
@@ -432,6 +431,23 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
             mNativeMetas[id] = meta;
             return meta;
         }
+    }
+
+    /**
+     * Get a Meta Extra.
+     *
+     * @param name extra meta name
+     * @return meta extra or null if not found
+     */
+    @Override
+    public String getMetaExtra(String name) {
+        if (name == null)
+            return null;
+        synchronized (this) {
+            if (isReleased())
+                return null;
+        }
+        return nativeGetMetaExtra(name);
     }
 
 
@@ -546,6 +562,7 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     private native boolean nativeParse(int flags);
     private native String nativeGetMrl();
     private native String nativeGetMeta(int id);
+    private native String nativeGetMetaExtra(String name);
     private native Track[] nativeGetTracks(int type);
     private native long nativeGetDuration();
     private native int nativeGetType();
