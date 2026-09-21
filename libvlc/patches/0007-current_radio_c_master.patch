@@ -1,0 +1,198 @@
+From 9955bc348d938c698de31fda98d43d250c89d1c5 Mon Sep 17 00:00:00 2001
+Message-Id: <9955bc348d938c698de31fda98d43d250c89d1c5.1789720056.git.nicolas@videolabs.io>
+From: Nicolas Pomepuy <nicolas@videolabs.io>
+Date: Fri, 18 Sep 2026 10:26:22 +0200
+Subject: [PATCH 1/3] service discovery/radio: current_radio_c_master
+
+---
+ modules/services_discovery/radio.c | 136 ++++++++++++++++++++---------
+ 1 file changed, 95 insertions(+), 41 deletions(-)
+
+diff --git a/modules/services_discovery/radio.c b/modules/services_discovery/radio.c
+index c8d59a5add..c9f851cc74 100644
+--- a/modules/services_discovery/radio.c
++++ b/modules/services_discovery/radio.c
+@@ -33,9 +33,10 @@
+ #include <vlc_interrupt.h>
+ #include <ctype.h>
+ 
+-#define DEFAULT_BASE_URL "https://all.api.radio-browser.info/" // Default Base URL for the Radio Browser API
++#define DEFAULT_BASE_URL "https://radio.videolan.org/"
+ #define MRL_PREFIX "radio://"
+ #define CSV_MAX_FIELDS 100
++#define STATIONS_PAGE_SIZE 1000
+ 
+ typedef struct
+ {
+@@ -276,6 +277,30 @@ static csv_parser *csv_parser_init(void *data, char *psz_url, int max_fields)
+     return parser;
+ }
+ 
++/* Radio Browser's CSV API serializes missing optional values as "null". */
++static bool FieldHasValue(csv_parser *parser, int index)
++{
++    return index >= 0 && parser->fields[index] != NULL &&
++           parser->fields[index][0] != '\0' &&
++           strcmp(parser->fields[index], "null") != 0;
++}
++
++static void SetMetaFromField(input_item_t *item, csv_parser *parser, int index, vlc_meta_type_t type)
++{
++    if (!FieldHasValue(parser, index))
++        return;
++
++    input_item_SetMeta(item, type, parser->fields[index]);
++}
++
++static void SetMetaExtraFromField(input_item_t *item, csv_parser *parser, int index, const char *name)
++{
++    if (!FieldHasValue(parser, index))
++        return;
++
++    input_item_SetMetaExtra(item, name, parser->fields[index]);
++}
++
+ static void *Run(void *data)
+ {
+ 
+@@ -344,7 +369,7 @@ static void *Run(void *data)
+         }
+ 
+         char flag[256];
+-        snprintf(flag, sizeof(flag), "https://flagsapi.com/%s/flat/64.png", parser->fields[iso_3166_1_index]);
++        snprintf(flag, sizeof(flag), "https://flags.videolan.org/%s/flat/64.png", parser->fields[iso_3166_1_index]);
+         input_item_SetMeta(country_node, vlc_meta_ArtworkURL, flag);
+ 
+         services_discovery_AddItem(p_sd, country_node);
+@@ -405,60 +430,89 @@ static int ReadDirectory(stream_t *p_access, input_item_node_t *p_node)
+         return VLC_EGENERIC;
+     }
+ 
+-    char *stations_endpoint;
+-    if (asprintf(&stations_endpoint, "%scsv/stations/bycountrycodeexact/%s?hidebroken=true&order=random",
+-                 p_sys->base_url, p_access->psz_location) < 0)
++    size_t offset = 0;
++    for (;;)
+     {
+-        return VLC_ENOMEM;
+-    }
+-
+-    csv_parser *parser = csv_parser_init(p_access, stations_endpoint, CSV_MAX_FIELDS);
+-    free(stations_endpoint);
+-
+-    if (!parser)
+-    {
+-        return VLC_EGENERIC;
+-    }
++        char *stations_endpoint;
++        if (asprintf(&stations_endpoint,
++                     "%scsv/stations/bycountrycodeexact/%s?hidebroken=true&order=votes&reverse=true&limit=%zu&offset=%zu",
++                     p_sys->base_url, p_access->psz_location,
++                     (size_t)STATIONS_PAGE_SIZE, offset) < 0)
++        {
++            return VLC_ENOMEM;
++        }
+ 
+-    int name_index = csv_parser_get_field_index(parser, "name");
+-    int url_index = csv_parser_get_field_index(parser, "url");
+-    int favicon_index = csv_parser_get_field_index(parser, "favicon");
+-    if (name_index < 0 || url_index < 0)
+-    {
+-        msg_Err(p_access, "Missing required fields in station data");
+-        csv_parser_free(parser);
+-        return VLC_EGENERIC;
+-    }
++        csv_parser *parser = csv_parser_init(p_access, stations_endpoint, CSV_MAX_FIELDS);
++        free(stations_endpoint);
+ 
+-    int ret;
+-    while ((ret = csv_parser_read_line(parser)))
+-    {
+-        if(vlc_killed())
+-            break;
+-        if (ret < 0)
++        if (!parser)
+         {
+-            continue;
++            return offset == 0 ? VLC_EGENERIC : VLC_SUCCESS;
+         }
+ 
+-        if (strlen(parser->fields[name_index]) == 0 || strlen(parser->fields[url_index]) == 0)
++        int name_index = csv_parser_get_field_index(parser, "name");
++        int url_index = csv_parser_get_field_index(parser, "url");
++        int favicon_index = csv_parser_get_field_index(parser, "favicon");
++        int homepage_index = csv_parser_get_field_index(parser, "homepage");
++        int tags_index = csv_parser_get_field_index(parser, "tags");
++        int language_index = csv_parser_get_field_index(parser, "language");
++        int codec_index = csv_parser_get_field_index(parser, "codec");
++        int bitrate_index = csv_parser_get_field_index(parser, "bitrate");
++        if (name_index < 0 || url_index < 0)
+         {
+-            continue;
++            msg_Err(p_access, "Missing required fields in station data");
++            csv_parser_free(parser);
++            return offset == 0 ? VLC_EGENERIC : VLC_SUCCESS;
+         }
+ 
+-        input_item_t *station_item = input_item_New(parser->fields[url_index], parser->fields[name_index]);
+-        if (!station_item)
++        size_t rows = 0;
++        bool killed = false;
++        int ret;
++        while ((ret = csv_parser_read_line(parser)))
+         {
+-            continue;
++            if (vlc_killed())
++            {
++                killed = true;
++                break;
++            }
++            rows++;
++            if (ret < 0)
++            {
++                continue;
++            }
++
++            if (strlen(parser->fields[name_index]) == 0 || strlen(parser->fields[url_index]) == 0)
++            {
++                continue;
++            }
++
++            input_item_t *station_item = input_item_NewStream(parser->fields[url_index],
++                                                             parser->fields[name_index],
++                                                             INPUT_DURATION_INDEFINITE);
++            if (!station_item)
++            {
++                continue;
++            }
++
++            SetMetaFromField(station_item, parser, favicon_index, vlc_meta_ArtworkURL);
++            SetMetaFromField(station_item, parser, homepage_index, vlc_meta_URL);
++            SetMetaFromField(station_item, parser, tags_index, vlc_meta_Genre);
++            SetMetaFromField(station_item, parser, language_index, vlc_meta_Language);
++
++            SetMetaExtraFromField(station_item, parser, codec_index, "codec");
++            SetMetaExtraFromField(station_item, parser, bitrate_index, "bitrate");
++
++            input_item_node_AppendItem(p_node, station_item);
++            input_item_Release(station_item);
+         }
++        csv_parser_free(parser);
+ 
+-        if (favicon_index >= 0 && strlen(parser->fields[favicon_index]) > 0)
++        if (killed || rows < STATIONS_PAGE_SIZE)
+         {
+-            input_item_SetMeta(station_item, vlc_meta_ArtworkURL, parser->fields[favicon_index]);
++            break;
+         }
+-        input_item_node_AppendItem(p_node, station_item);
+-        input_item_Release(station_item);
++        offset += rows;
+     }
+-    csv_parser_free(parser);
+     return VLC_SUCCESS;
+ }
+ 
+-- 
+2.51.0
+

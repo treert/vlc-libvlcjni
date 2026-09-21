@@ -1,0 +1,62 @@
+From 31aac4fec809d90c6dcd3955a60b9b4a40811021 Mon Sep 17 00:00:00 2001
+Message-Id: <31aac4fec809d90c6dcd3955a60b9b4a40811021.1789720056.git.nicolas@videolabs.io>
+In-Reply-To: <9955bc348d938c698de31fda98d43d250c89d1c5.1789720056.git.nicolas@videolabs.io>
+References: <9955bc348d938c698de31fda98d43d250c89d1c5.1789720056.git.nicolas@videolabs.io>
+From: Nicolas Pomepuy <nicolas@videolabs.io>
+Date: Fri, 18 Sep 2026 10:27:09 +0200
+Subject: [PATCH 2/3] service discovery/radio: expose country station count
+ metadata
+
+---
+ modules/services_discovery/radio.c | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/modules/services_discovery/radio.c b/modules/services_discovery/radio.c
+index c9f851cc74..ff06d15eb5 100644
+--- a/modules/services_discovery/radio.c
++++ b/modules/services_discovery/radio.c
+@@ -173,6 +173,12 @@ static int csv_parser_read_line(csv_parser *parser)
+         return 0; // End of stream
+     }
+ 
++    size_t line_len = strlen(parser->line);
++    while (line_len > 0 && (parser->line[line_len - 1] == '\r' || parser->line[line_len - 1] == '\n'))
++    {
++        parser->line[--line_len] = '\0';
++    }
++
+     /* parse the line into fields */
+     int field_count = parse_csv_line(parser->line, parser->fields, parser->fields_count);
+     if (field_count < 0 || (size_t)field_count != parser->fields_count)
+@@ -261,6 +267,12 @@ static csv_parser *csv_parser_init(void *data, char *psz_url, int max_fields)
+         return NULL;
+     }
+ 
++    size_t header_len = strlen(parser->header_line);
++    while (header_len > 0 && (parser->header_line[header_len - 1] == '\r' || parser->header_line[header_len - 1] == '\n'))
++    {
++        parser->header_line[--header_len] = '\0';
++    }
++
+     int header_fields_count = parse_csv_line(parser->header_line, parser->header_fields, max_fields);
+     if (header_fields_count < 0)
+     {
+@@ -332,6 +344,7 @@ static void *Run(void *data)
+     }
+     int name_index = csv_parser_get_field_index(parser, "name");
+     int iso_3166_1_index = csv_parser_get_field_index(parser, "iso_3166_1");
++    int stationcount_index = csv_parser_get_field_index(parser, "stationcount");
+ 
+     if (name_index < 0 || iso_3166_1_index < 0)
+     {
+@@ -371,6 +384,7 @@ static void *Run(void *data)
+         char flag[256];
+         snprintf(flag, sizeof(flag), "https://flags.videolan.org/%s/flat/64.png", parser->fields[iso_3166_1_index]);
+         input_item_SetMeta(country_node, vlc_meta_ArtworkURL, flag);
++        SetMetaExtraFromField(country_node, parser, stationcount_index, "stationcount");
+ 
+         services_discovery_AddItem(p_sd, country_node);
+     }
+-- 
+2.51.0
+
