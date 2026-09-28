@@ -369,6 +369,8 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
 
     String getMeta(int id, boolean force);
 
+    String getMetaExtra(String name);
+
     void setHWDecoderEnabled(boolean enabled, boolean force);
 
     void setEventListener(EventListener listener);

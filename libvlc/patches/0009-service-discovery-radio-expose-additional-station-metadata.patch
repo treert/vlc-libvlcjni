@@ -1,0 +1,43 @@
+From d19221576c6b1d3e5218b39f96ba77a53fbef82c Mon Sep 17 00:00:00 2001
+Message-Id: <d19221576c6b1d3e5218b39f96ba77a53fbef82c.1789717879.git.nicolas@videolabs.io>
+In-Reply-To: <9955bc348d938c698de31fda98d43d250c89d1c5.1789720056.git.nicolas@videolabs.io>
+References: <9955bc348d938c698de31fda98d43d250c89d1c5.1789720056.git.nicolas@videolabs.io>
+From: Nicolas Pomepuy <nicolas@videolabs.io>
+Date: Fri, 18 Sep 2026 10:27:30 +0200
+Subject: [PATCH 3/3] service discovery/radio: expose additional station
+ metadata (votes, clicks)
+
+---
+ modules/services_discovery/radio.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/modules/services_discovery/radio.c b/modules/services_discovery/radio.c
+index 00c9ab5057..347c115168 100644
+--- a/modules/services_discovery/radio.c
++++ b/modules/services_discovery/radio.c
+@@ -472,6 +472,11 @@ static int ReadDirectory(stream_t *p_access, input_item_node_t *p_node)
+         int language_index = csv_parser_get_field_index(parser, "language");
+         int codec_index = csv_parser_get_field_index(parser, "codec");
+         int bitrate_index = csv_parser_get_field_index(parser, "bitrate");
++        int votes_index = csv_parser_get_field_index(parser, "votes");
++        int clickcount_index = csv_parser_get_field_index(parser, "clickcount");
++        int state_index = csv_parser_get_field_index(parser, "state");
++        int country_index = csv_parser_get_field_index(parser, "country");
++        int countrycode_index = csv_parser_get_field_index(parser, "countrycode");
+         if (name_index < 0 || url_index < 0)
+         {
+             msg_Err(p_access, "Missing required fields in station data");
+@@ -515,6 +520,11 @@ static int ReadDirectory(stream_t *p_access, input_item_node_t *p_node)
+
+             SetMetaExtraFromField(station_item, parser, codec_index, "codec");
+             SetMetaExtraFromField(station_item, parser, bitrate_index, "bitrate");
++            SetMetaExtraFromField(station_item, parser, votes_index, "votes");
++            SetMetaExtraFromField(station_item, parser, clickcount_index, "clickcount");
++            SetMetaExtraFromField(station_item, parser, state_index, "state");
++            SetMetaExtraFromField(station_item, parser, country_index, "country");
++            SetMetaExtraFromField(station_item, parser, countrycode_index, "countrycode");
+
+             input_item_node_AppendItem(p_node, station_item);
+             input_item_Release(station_item);
+--
+2.51.0
