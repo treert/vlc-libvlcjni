@@ -43,7 +43,7 @@ check_patch_is_applied()
     fi
 }
 
-VLC_TESTED_HASH=c84ef1eda4f14f8b57a5b266b51c843cf51ed28b
+VLC_TESTED_HASH=e175eb550e986e1d10550992b03e4d451a3ec6f2
 VLC_REPOSITORY=https://code.videolan.org/videolan/vlc.git
 VLC_BRANCH=master
 
