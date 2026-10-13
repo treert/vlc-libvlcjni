@@ -314,19 +314,16 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
         public final long decodedVideo;
         public final long decodedAudio;
         public final long displayedPictures;
+        public final long latePictures;
         public final long lostPictures;
         public final long playedAbuffers;
         public final long lostAbuffers;
-        public final long sentPackets;
-        public final long sentBytes;
-        public final float sendBitrate;
 
         public Stats(long readBytes, float inputBitrate, long demuxReadBytes,
                      float demuxBitrate, long demuxCorrupted,
                      long demuxDiscontinuity, long decodedVideo, long decodedAudio,
-                     long displayedPictures, long lostPictures, long playedAbuffers,
-                     long lostAbuffers, long sentPackets, long sentBytes,
-                     float sendBitrate) {
+                     long displayedPictures, long latePictures, long lostPictures,
+                     long playedAbuffers, long lostAbuffers) {
             this.readBytes = readBytes;
             this.inputBitrate = inputBitrate;
             this.demuxReadBytes = demuxReadBytes;
@@ -336,12 +333,10 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
             this.decodedVideo = decodedVideo;
             this.decodedAudio = decodedAudio;
             this.displayedPictures = displayedPictures;
+            this.latePictures = latePictures;
             this.lostPictures = lostPictures;
             this.playedAbuffers = playedAbuffers;
             this.lostAbuffers = lostAbuffers;
-            this.sentPackets = sentPackets;
-            this.sentBytes = sentBytes;
-            this.sendBitrate = sendBitrate;
         }
     }
 

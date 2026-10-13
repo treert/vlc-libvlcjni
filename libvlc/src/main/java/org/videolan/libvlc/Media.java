@@ -86,17 +86,15 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
                                                long decodedVideo,
                                                long decodedAudio,
                                                long displayedPictures,
+                                               long latePictures,
                                                long lostPictures,
                                                long playedAbuffers,
-                                               long lostAbuffers,
-                                               long sentPackets,
-                                               long sentBytes,
-                                               float sendBitrate) {
+                                               long lostAbuffers) {
         return new Stats(readBytes, inputBitrate, demuxReadBytes,
                          demuxBitrates, demuxCorrupted, demuxDiscontinuity,
                          decodedVideo, decodedAudio, displayedPictures,
-                         lostPictures, playedAbuffers, lostAbuffers,
-                         sentPackets, sentBytes, sendBitrate);
+                         latePictures, lostPictures, playedAbuffers,
+                         lostAbuffers);
     }
 
     private static final int PARSE_STATUS_INIT = 0x00;
@@ -109,7 +107,6 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     private final String mNativeMetas[] = new String[Meta.MAX];
     private long mDuration = -1;
     private int mType = -1;
-    private boolean mCodecOptionSet = false;
     private boolean mFileCachingSet = false;
     private boolean mNetworkCachingSet = false;
 
@@ -436,19 +433,9 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     }
 
     /**
-     * Enable HWDecoder options if not already set
+     * Set default playback options
      */
     public void setDefaultMediaPlayerOptions() {
-        if (LibVLC.majorVersion() == 3) {
-            boolean codecOptionSet;
-            synchronized (this) {
-                codecOptionSet = mCodecOptionSet;
-                mCodecOptionSet = true;
-            }
-            if (!codecOptionSet)
-                setHWDecoderEnabled(true, false);
-        }
-
         /* dvdnav need to be explicitly forced for network playbacks */
         if (mUri != null && mUri.getScheme() != null && !mUri.getScheme().equalsIgnoreCase("file") &&
                 mUri.getLastPathSegment() != null && mUri.getLastPathSegment().toLowerCase().endsWith(".iso"))
@@ -462,8 +449,6 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
      */
     public void addOption(String option) {
         synchronized (this) {
-            if (!mCodecOptionSet && option.startsWith(":codec="))
-                mCodecOptionSet = true;
             if (!mNetworkCachingSet && option.startsWith(":network-caching="))
                 mNetworkCachingSet = true;
             if (!mFileCachingSet && option.startsWith(":file-caching="))
