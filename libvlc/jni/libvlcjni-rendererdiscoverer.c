@@ -164,13 +164,14 @@ Java_org_videolan_libvlc_RendererDiscoverer_nativeList(JNIEnv *env, jobject thiz
                                                     jobject libVlc)
 {
     vlcjni_object *p_lib_obj = VLCJniObject_getInstance(env, libVlc);
-    libvlc_instance_t *p_libvlc = p_lib_obj->u.p_libvlc;
     libvlc_rd_description_t **pp_services = NULL;
     size_t i_nb_services = 0;
     jobjectArray array;
 
     if (!p_lib_obj)
         return NULL;
+
+    libvlc_instance_t *p_libvlc = p_lib_obj->u.p_libvlc;
 
     i_nb_services =
         libvlc_renderer_discoverer_list_get( p_libvlc, &pp_services);

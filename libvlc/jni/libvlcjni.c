@@ -264,7 +264,12 @@ void Java_org_videolan_libvlc_LibVLC_nativeRelease(JNIEnv *env, jobject thiz)
 {
     vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
 
+    if (!p_obj)
+        return;
+
     libvlc_release(p_obj->u.p_libvlc);
+
+    VLCJniObject_release(env, thiz, p_obj);
 }
 
 jstring Java_org_videolan_libvlc_LibVLC_version(JNIEnv* env, jobject thiz)

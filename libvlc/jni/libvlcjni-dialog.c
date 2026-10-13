@@ -186,6 +186,10 @@ Java_org_videolan_libvlc_Dialog_nativeSetCallbacks(
     JNIEnv *env, jobject thiz, jobject libvlc, jboolean b_enabled)
 {
     vlcjni_object *p_lib_obj = VLCJniObject_getInstance(env, libvlc);
+
+    if (!p_lib_obj)
+        return;
+
     libvlc_instance_t *p_libvlc = p_lib_obj->u.p_libvlc;
 
     if (b_enabled)
