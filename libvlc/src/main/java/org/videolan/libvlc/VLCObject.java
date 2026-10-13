@@ -32,9 +32,12 @@ import org.videolan.libvlc.interfaces.IVLCObject;
 @SuppressWarnings("JniMissingFunction")
 abstract class VLCObject<T extends AbstractVLCEvent> implements IVLCObject<T> {
     private AbstractVLCEvent.Listener<T> mEventListener = null;
-    private Handler mHandler = null;
+    private Handler mEventHandler = null;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
     final ILibVLC mILibVLC;
     private int mNativeRefCount = 1;
+    /* Held while a listener callback runs, so that release() waits for it */
+    private final Object mCallbackLock = new Object();
 
     protected VLCObject(ILibVLC libvlc) {
         mILibVLC = libvlc;
@@ -73,6 +76,19 @@ abstract class VLCObject<T extends AbstractVLCEvent> implements IVLCObject<T> {
      * After this call, native calls are not possible anymore.
      * You can still call others methods to retrieve cached values.
      * For example: if you parse, then release a media, you'll still be able to retrieve all Metas or Tracks infos.
+     *
+     * @note
+     * - This call blocks until the listener callback running on the main thread,
+     * if any, returns, so that the objects passed to that callback, and this object,
+     * stay valid until it returns. The callbacks not started yet are not called anymore.
+     * - It must not be called from a listener callback of this object, as the
+     * objects passed to that callback would be released before it returns.
+     * Releasing other objects from a listener callback is fine.
+     * - To avoid a deadlock, it must not be called while holding a lock that
+     * a listener of this object takes, nor from a thread that a running
+     * listener waits for.
+     * - It may block while the native object stops, so prefer calling it from a
+     * background thread for objects that may take a while to stop.
      */
     public final void release() {
         int refCount = -1;
@@ -89,9 +105,16 @@ abstract class VLCObject<T extends AbstractVLCEvent> implements IVLCObject<T> {
         if (refCount == 0) {
             // detach events when not synchronized since onEvent is executed synchronized
             nativeDetachEvents();
-            synchronized (this) {
-                onReleaseNative();
-            }
+
+            /* Wait for the listener callback running, if any. The callbacks
+               starting from now see that this object is released and are
+               skipped */
+            synchronized (mCallbackLock) {}
+
+            /* native callbacks can run until onReleaseNative() returns,
+               so don't hold Java monitor */
+            onReleaseNative();
+            mHandler.removeCallbacksAndMessages(null);
         }
     }
 
@@ -122,13 +145,13 @@ abstract class VLCObject<T extends AbstractVLCEvent> implements IVLCObject<T> {
      * @param handler Handler in which events are sent. If null, a handler will be created running on the main thread
      */
     protected synchronized void setEventListener(AbstractVLCEvent.Listener<T> listener, Handler handler) {
-        if (mHandler != null)
-            mHandler.removeCallbacksAndMessages(null);
+        if (mEventHandler != null)
+            mEventHandler.removeCallbacksAndMessages(null);
         mEventListener = listener;
         if (mEventListener == null)
-            mHandler = null;
-        else if (mHandler == null)
-            mHandler = handler != null ? handler : new Handler(Looper.getMainLooper());
+            mEventHandler = null;
+        else if (mEventHandler == null)
+            mEventHandler = handler != null ? handler : new Handler(Looper.getMainLooper());
     }
 
     /**
@@ -148,6 +171,19 @@ abstract class VLCObject<T extends AbstractVLCEvent> implements IVLCObject<T> {
      * This is where you must release native resources.
      */
     protected abstract void onReleaseNative();
+
+    /**
+     * Run a listener callback on the main thread, unless this object is
+     * released before.
+     */
+    protected final void postToMainThread(final Runnable runnable) {
+        mHandler.post(() -> {
+            synchronized (mCallbackLock) {
+                if (!isReleased())
+                    runnable.run();
+            }
+        });
+    }
 
     /* JNI */
     @SuppressWarnings("unused") /* Used from JNI */
@@ -172,8 +208,8 @@ abstract class VLCObject<T extends AbstractVLCEvent> implements IVLCObject<T> {
             }
         }
 
-        if (event != null && mEventListener != null && mHandler != null)
-            mHandler.post(new EventRunnable(mEventListener, event));
+        if (event != null && mEventListener != null && mEventHandler != null)
+            mEventHandler.post(new EventRunnable(mEventListener, event));
     }
     private native void nativeDetachEvents();
 
