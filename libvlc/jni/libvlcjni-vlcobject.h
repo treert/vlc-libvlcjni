@@ -56,6 +56,8 @@ struct vlcjni_object
     } u;
     /* Used by vlcobject */
     vlcjni_object_owner *p_owner;
+    /* Weak reference to the Java VLCObject */
+    jweak weak_thiz;
     /* Used by media, medialist, mediadiscoverer... */
     vlcjni_object_sys *p_sys;
 };

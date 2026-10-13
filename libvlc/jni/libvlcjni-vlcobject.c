@@ -30,8 +30,6 @@ extern JNIEnv *jni_get_env(const char *name);
 
 struct vlcjni_object_owner
 {
-    jweak weak;
-
     libvlc_event_manager_t *p_event_manager;
     const int *p_events;
 
@@ -97,14 +95,14 @@ VLCJniObject_newFromLibVlc(JNIEnv *env, jobject thiz,
     {
         p_obj->p_libvlc = p_libvlc;
         libvlc_retain(p_libvlc);
+    }
 
-        p_obj->p_owner->weak = (*env)->NewWeakGlobalRef(env, thiz);
-        if (!p_obj->p_owner->weak)
-        {
-            ex = VLCJNI_EX_ILLEGAL_STATE;
-            p_error = "No VLCObject weak reference";
-            goto error;
-        }
+    p_obj->weak_thiz = (*env)->NewWeakGlobalRef(env, thiz);
+    if (!p_obj->weak_thiz)
+    {
+        ex = VLCJNI_EX_ILLEGAL_STATE;
+        p_error = "No VLCObject weak reference";
+        goto error;
     }
 
     VLCJniObject_setInstance(env, thiz, p_obj);
@@ -145,11 +143,8 @@ VLCJniObject_release(JNIEnv *env, jobject thiz, vlcjni_object *p_obj)
         if (p_obj->p_libvlc)
             libvlc_release(p_obj->p_libvlc);
 
-        if (p_obj->p_owner)
-        {
-            if (p_obj->p_owner->weak)
-                (*env)->DeleteWeakGlobalRef(env, p_obj->p_owner->weak);
-        }
+        if (p_obj->weak_thiz)
+            (*env)->DeleteWeakGlobalRef(env, p_obj->weak_thiz);
 
         free(p_obj->p_owner);
         free(p_obj);
@@ -175,8 +170,8 @@ VLCJniObject_eventCallback(const libvlc_event_t *ev, void *data)
 
     jstring string = jevent.argc1 ? vlcNewStringUTF(env, jevent.argc1) : NULL;
 
-    if (p_obj->p_owner->weak)
-        (*env)->CallVoidMethod(env, p_obj->p_owner->weak,
+    if (p_obj->weak_thiz)
+        (*env)->CallVoidMethod(env, p_obj->weak_thiz,
                                fields.VLCObject_dispatchEventFromNative,
                                jevent.type, jevent.arg1, jevent.arg2,
                                jevent.argf1, string);
