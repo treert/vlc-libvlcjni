@@ -65,21 +65,18 @@ public class Dumper {
         mILibVLC = new LibVLC(null, options);
 
         final IMedia media = new Media(uri);
-        mMediaPlayer = new MediaPlayer(mILibVLC, media);
-        mMediaPlayer.setEventListener(new MediaPlayer.EventListener() {
+        mMediaPlayer = new MediaPlayer(mILibVLC, media, new MediaPlayer.Listener() {
             @Override
-            public void onEvent(MediaPlayer.Event event) {
-                switch (event.type) {
-                    case MediaPlayer.Event.Buffering:
-                        mListener.onProgress(event.getBuffering());
-                        break;
-                    case MediaPlayer.Event.EncounteredError:
-                    case MediaPlayer.Event.EndReached:
-                        mListener.onFinish(event.type == MediaPlayer.Event.EndReached);
-                        cancel();
-                        break;
-                }
+            public void onBufferingChanged(float buffering) {
+                mListener.onProgress(buffering * 100.f);
+            }
 
+            @Override
+            public void onMediaStopping(IMedia media, int reason) {
+                if (reason == MediaPlayer.StoppingReason.User)
+                    return;
+                mListener.onFinish(reason == MediaPlayer.StoppingReason.Eos);
+                cancel();
             }
         });
         media.release();
@@ -99,7 +96,7 @@ public class Dumper {
      */
     @MainThread
     public void cancel() {
-        mMediaPlayer.stop();
+        mMediaPlayer.stopAsync();
         mMediaPlayer.release();
         mILibVLC.release();
     }

@@ -33,8 +33,6 @@ import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.SparseArray;
 
 import androidx.annotation.NonNull;
@@ -51,6 +49,7 @@ import org.videolan.libvlc.util.VLCUtil;
 import org.videolan.libvlc.util.VLCVideoLayout;
 
 import java.io.File;
+import java.util.ArrayList;
 
 @SuppressWarnings("unused, JniMissingFunction")
 public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
@@ -166,6 +165,261 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     }
 
     public interface EventListener extends AbstractVLCEvent.Listener<MediaPlayer.Event> {}
+
+    /**
+     * see libvlc_capability_t
+     */
+    public static class Capability {
+        public static final int Seek = 0x01;
+        public static final int Pause = 0x02;
+        public static final int ChangeRate = 0x04;
+        public static final int Rewind = 0x08;
+    }
+
+    /**
+     * see libvlc_list_action_t
+     */
+    public static class ListAction {
+        public static final int Added = 0;
+        public static final int Removed = 1;
+        public static final int Updated = 2;
+    }
+
+    /**
+     * see libvlc_stopping_reason_t
+     */
+    public static class StoppingReason {
+        public static final int Error = 0;
+        public static final int Eos = 1;
+        public static final int User = 2;
+    }
+
+    /**
+     * MediaPlayer listener, see libvlc_media_player_cbs. All callbacks are
+     * called from the main thread.
+     *
+     * The IMedia passed to callbacks is only valid during the callback, call
+     * {@link IMedia#retain()} to keep it.
+     *
+     * Avoid blocking operations in callbacks as {@link MediaPlayer#release()} waits
+     * for the running callback to return.
+     *
+     * Don't call {@link MediaPlayer#release()} from a callback.
+     */
+    public interface Listener {
+        /**
+         * Called when the player switched to a new media
+         *
+         * @param media new played media
+         */
+        default void onMediaChanged(@Nullable IMedia media) {}
+
+        /**
+         * Called when the player will stop the current media.
+         *
+         * @param media stopping media
+         * @param reason see {@link StoppingReason}
+         */
+        default void onMediaStopping(@NonNull IMedia media, int reason) {}
+
+        /**
+         * Called when the player state changed
+         *
+         * @param state new state, see {@link State}
+         */
+        default void onStateChanged(int state) {}
+
+        /**
+         * Called when the player buffering changed
+         *
+         * @param buffering buffering in the range [0;1]
+         */
+        default void onBufferingChanged(float buffering) {}
+
+        /**
+         * Called when the playback rate changed
+         *
+         * @param rate new playback rate
+         */
+        default void onRateChanged(float rate) {}
+
+        /**
+         * Called when the player capabilities changed
+         *
+         * @param oldCapabilities see {@link Capability}
+         * @param newCapabilities see {@link Capability}
+         */
+        default void onCapabilitiesChanged(int oldCapabilities, int newCapabilities) {}
+
+        /**
+         * Called when the playback position changed
+         *
+         * @param time time in microseconds, or 0
+         * @param position position in the range [0;1]
+         */
+        default void onPositionChanged(long time, double position) {}
+
+        /**
+         * Called when the player length changed
+         *
+         * @param length length in microseconds, or 0 if unknown
+         */
+        default void onLengthChanged(long length) {}
+        /**
+         * Called when a track is added, removed or updated
+         *
+         * @param action see {@link ListAction}
+         * @param type see {@link IMedia.Track.Type}
+         * @param id track id, see {@link MediaPlayer#getTrackFromID}
+         */
+        default void onTrackListChanged(int action, int type, @NonNull String id) {}
+
+        /**
+         * Called when a track is selected or unselected
+         *
+         * @param type see {@link IMedia.Track.Type}
+         * @param unselectedId unselected track id, or null if none
+         * @param selectedId selected track id, or null if none
+         */
+        default void onTrackSelectionChanged(int type, @Nullable String unselectedId,
+                                             @Nullable String selectedId) {}
+
+        /**
+         * Called when a program is added, removed or updated
+         *
+         * @param action see {@link ListAction}
+         * @param groupId program group id
+         */
+        default void onProgramListChanged(int action, int groupId) {}
+
+        /**
+         * Called when a program is selected or unselected
+         *
+         * @param unselectedGroupId unselected program group id
+         * @param selectedGroupId selected program group id
+         */
+        default void onProgramSelectionChanged(int unselectedGroupId, int selectedGroupId) {}
+
+        /**
+         * Called when the titles changed, see {@link MediaPlayer#getTitles}
+         */
+        default void onTitlesChanged() {}
+
+        /**
+         * Called when a new title is selected
+         *
+         * @param title new selected title
+         * @param index index of the new title
+         */
+        default void onTitleSelectionChanged(@NonNull Title title, int index) {}
+
+        /**
+         * Called when a new chapter is selected
+         *
+         * @param title title of the chapter
+         * @param titleIndex index of the title
+         * @param chapter new selected chapter
+         * @param chapterIndex index of the new chapter
+         */
+        default void onChapterSelectionChanged(@NonNull Title title, int titleIndex,
+                                               @NonNull Chapter chapter, int chapterIndex) {}
+
+        /**
+         * Called when the recording state changed, see {@link MediaPlayer#record}
+         *
+         * @param recording true if recording
+         * @param filePath path of the recording, only valid when the recording
+         * ends
+         */
+        default void onRecordingChanged(boolean recording, @Nullable String filePath) {}
+
+        /**
+         * Called when a screenshot is taken
+         *
+         * @param filePath path of the screenshot
+         */
+        default void onScreenshotTaken(@NonNull String filePath) {}
+
+        /**
+         * Called once when the player parsed the current media, unless it was
+         * already parsed by a {@link Parser}
+         *
+         * @param media parsed media
+         */
+        default void onMediaParsed(@NonNull IMedia media) {}
+
+        /**
+         * Called when the player updated the media metadata
+         *
+         * @param media updated media, see {@link IMedia#getMeta}
+         */
+        default void onMediaMetaChanged(@NonNull IMedia media) {}
+
+        /**
+         * Called when the player added sub items to the current media
+         *
+         * @param media parent media, see {@link IMedia#subItems}
+         */
+        default void onMediaSubItemsChanged(@NonNull IMedia media) {}
+
+        /**
+         * Called when the player added attachments to the current media, can be
+         * called several times per playback
+         *
+         * @param media current media
+         * @param pictures new attachments only
+         */
+        default void onMediaAttachmentsAdded(@NonNull IMedia media, @NonNull Picture[] pictures) {}
+
+        /**
+         * Called after {@link MediaPlayer#nextFrame}, just before the frame is displayed
+         *
+         * @param status 0 in case of success, or a negative errno value
+         */
+        default void onNextFrameStatus(int status) {}
+
+        /**
+         * Called after {@link MediaPlayer#previousFrame}, just before the frame is displayed
+         *
+         * @param status 0 in case of success, or a negative errno value
+         */
+        default void onPreviousFrameStatus(int status) {}
+
+        /**
+         * Called when a video output is added or removed
+         *
+         * @param count number of active video outputs
+         */
+        default void onVoutChanged(int count) {}
+
+        /**
+         * Called when the player is corked (e.g. audio focus loss) or uncorked
+         *
+         * @param corked true if corked, the player should then be paused
+         */
+        default void onCorkChanged(boolean corked) {}
+
+        /**
+         * Called when the audio volume changed
+         *
+         * @param volume volume in the range [0;2]
+         */
+        default void onAudioVolumeChanged(float volume) {}
+
+        /**
+         * Called when the audio mute state changed
+         *
+         * @param muted true if muted
+         */
+        default void onAudioMuteChanged(boolean muted) {}
+
+        /**
+         * Called when the audio device changed
+         *
+         * @param device device name
+         */
+        default void onAudioDeviceChanged(@Nullable String device) {}
+    }
 
     public static class Position {
         public static final int Disable = -1;
@@ -434,7 +688,8 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     }
     public static final int SURFACE_SCALES_COUNT = ScaleType.values().length;
 
-    private IMedia mMedia = null;
+    /* Written with this object locked, read from native callbacks */
+    private volatile IMedia mMedia = null;
     private RendererItem mRenderer = null;
     private boolean mPlaying = false;
     private boolean mPlayRequested = false;
@@ -613,11 +868,10 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
         mAudioPlugRegistered = register;
     }
 
-    /**
-     * HACK: handler to call updateVideoSurfaces() as soon as a video output
-     * is created. It is currently mandatory to have the video being displayed
-     * instead of a black screen. */
-    Handler mHandlerMainThread = new Handler(Looper.getMainLooper());
+    private final Listener mListener;
+
+    /* Medias passed to listener callbacks not run yet, guarded by itself */
+    private final ArrayList<IMedia> mCallbackMedias = new ArrayList<>();
 
     /**
      * Create an empty MediaPlayer
@@ -625,7 +879,18 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
      * @param ILibVLC a valid libVLC
      */
     public MediaPlayer(ILibVLC ILibVLC) {
+        this(ILibVLC, (Listener) null);
+    }
+
+    /**
+     * Create an empty MediaPlayer
+     *
+     * @param ILibVLC a valid libVLC
+     * @param listener see {@link Listener}
+     */
+    public MediaPlayer(ILibVLC ILibVLC, @Nullable Listener listener) {
         super(ILibVLC);
+        mListener = listener != null ? listener : new Listener() {};
         nativeNewFromLibVlc(ILibVLC, mWindow);
     }
 
@@ -636,9 +901,21 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
      * @param media a valid Media object
      */
     public MediaPlayer(ILibVLC ILibVLC, @NonNull IMedia media) {
+        this(ILibVLC, media, null);
+    }
+
+    /**
+     * Create a MediaPlayer from a Media
+     *
+     * @param ILibVLC a valid libVLC
+     * @param media a valid Media object
+     * @param listener see {@link Listener}
+     */
+    public MediaPlayer(ILibVLC ILibVLC, @NonNull IMedia media, @Nullable Listener listener) {
         super(ILibVLC);
         if (media == null || media.isReleased())
             throw new IllegalArgumentException("Media is null or released");
+        mListener = listener != null ? listener : new Listener() {};
         mMedia = media;
         mMedia.retain();
         nativeNewFromMedia(ILibVLC, mMedia, mWindow);
@@ -719,15 +996,17 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
                 throw new IllegalArgumentException("Media is released");
             media.setDefaultMediaPlayerOptions();
         }
-        nativeSetMedia(media);
+        final IMedia oldMedia;
+        /* Set before the native call that can report the media change */
         synchronized (this) {
-            if (mMedia != null) {
-                mMedia.release();
-            }
             if (media != null)
                 media.retain();
+            oldMedia = mMedia;
             mMedia = media;
         }
+        nativeSetMedia(media);
+        if (oldMedia != null)
+            oldMedia.release();
     }
 
     /**
@@ -806,15 +1085,20 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     }
 
     /**
-     * Stops the playing media
+     * Stops the playing media asynchronously.
      *
+     * @return true if the player is being stopped, {@link Listener#onStateChanged}
+     * is then called with {@link State#Stopped} once stopped. false if the
+     * player is not started (before {@link #play()}, after the media ended or
+     * failed) or is already stopping, this call then does nothing and does not
+     * cause a {@link State#Stopped} state.
      */
-    public void stop() {
+    public boolean stopAsync() {
         synchronized (this) {
             mPlayRequested = false;
             mPlaying = false;
         }
-        nativeStop();
+        return nativeStopAsync();
     }
 
     /**
@@ -1400,53 +1684,19 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     }
 
     @Override
-    protected synchronized Event onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
-        switch (eventType) {
-            case Event.MediaChanged:
-            case Event.Stopped:
-            case Event.EndReached:
-            case Event.EncounteredError:
-                mVoutCount = 0;
-                notify();
-            case Event.Opening:
-            case Event.Buffering:
-                return new Event(eventType, argf1);
-            case Event.Playing:
-            case Event.Paused:
-                return new Event(eventType);
-            case Event.TimeChanged:
-                return new Event(eventType, arg1);
-            case Event.LengthChanged:
-                return new Event(eventType, arg1);
-            case Event.PositionChanged:
-                return new Event(eventType, argf1);
-            case Event.Vout:
-                mVoutCount = (int) arg1;
-                notify();
-
-                /* Post on the main thread so that surfaces gets updated
-                 * after the event has been processed by the application.
-                 * FIXME: This is a hack to ensure the video surface is
-                 * correctly setup and doesn't appear black when using
-                 * libvlcjni. */
-                mHandlerMainThread.post(new Runnable() {
-                    @Override
-                    public void run() { updateVideoSurfaces(); }
-                });
-
-                return new Event(eventType, arg1);
-            case Event.ESAdded:
-            case Event.ESDeleted:
-            case Event.ESSelected:
-                return new Event(eventType, arg1, arg2);
-            case Event.SeekableChanged:
-            case Event.PausableChanged:
-                return new Event(eventType, arg1);
-            case Event.RecordChanged:
-                return new Event(eventType, arg1, args1);
-        }
+    protected Event onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
         return null;
     }
+
+    /**
+     * Display the next video frame, see {@link Listener#onNextFrameStatus}
+     */
+    public native void nextFrame();
+
+    /**
+     * Display the previous video frame, see {@link Listener#onPreviousFrameStatus}
+     */
+    public native void previousFrame();
 
     @Override
     protected void onReleaseNative() {
@@ -1454,12 +1704,222 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
         mWindow.detachViews();
         registerAudioPlug(false);
 
+        /* Release the player before its media, that can still be used until
+           the player is stopped */
+        nativeRelease();
+
         if (mMedia != null)
             mMedia.release();
         if (mRenderer != null)
             mRenderer.release();
+        synchronized (mCallbackMedias) {
+            for (IMedia media : mCallbackMedias)
+                media.release();
+            mCallbackMedias.clear();
+        }
         mVoutCount = 0;
-        nativeRelease();
+    }
+
+    /**
+     * Keep a retained media from JNI until released by releaseCallbackMedia()
+     */
+    private void acquireCallbackMedia(IMedia media) {
+        if (media == null)
+            return;
+        synchronized (mCallbackMedias) {
+            mCallbackMedias.add(media);
+        }
+    }
+
+    private void releaseCallbackMedia(IMedia media) {
+        if (media == null)
+            return;
+        synchronized (mCallbackMedias) {
+            if (mCallbackMedias.remove(media))
+                media.release();
+        }
+    }
+
+    private void postMediaCallback(IMedia media, MediaCallback callback) {
+        acquireCallbackMedia(media);
+        postToMainThread(() -> {
+            try {
+                callback.run(media);
+            } finally {
+                releaseCallbackMedia(media);
+            }
+        });
+    }
+
+    private interface MediaCallback {
+        void run(IMedia media);
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onMediaChangedFromNative(Media media) {
+        postMediaCallback(media, m -> {
+            synchronized (this) {
+                mVoutCount = 0;
+            }
+            mListener.onMediaChanged(m);
+        });
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onMediaStoppingFromNative(Media media, int reason) {
+        postMediaCallback(media, m -> {
+            synchronized (this) {
+                mVoutCount = 0;
+            }
+            mListener.onMediaStopping(m, reason);
+        });
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onStateChangedFromNative(int state) {
+        postToMainThread(() -> {
+            if (state == State.Stopped || state == State.Error) {
+                synchronized (this) {
+                    mVoutCount = 0;
+                }
+            }
+            mListener.onStateChanged(state);
+        });
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onBufferingChangedFromNative(float buffering) {
+        postToMainThread(() -> mListener.onBufferingChanged(buffering));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onRateChangedFromNative(float rate) {
+        postToMainThread(() -> mListener.onRateChanged(rate));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onCapabilitiesChangedFromNative(int oldCapabilities, int newCapabilities) {
+        postToMainThread(() -> mListener.onCapabilitiesChanged(oldCapabilities, newCapabilities));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onPositionChangedFromNative(long time, double position) {
+        postToMainThread(() -> mListener.onPositionChanged(time, position));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onLengthChangedFromNative(long length) {
+        postToMainThread(() -> mListener.onLengthChanged(length));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onTrackListChangedFromNative(int action, int type, String id) {
+        postToMainThread(() -> mListener.onTrackListChanged(action, type, id));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onTrackSelectionChangedFromNative(int type, String unselectedId, String selectedId) {
+        postToMainThread(() -> mListener.onTrackSelectionChanged(type, unselectedId, selectedId));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onProgramListChangedFromNative(int action, int groupId) {
+        postToMainThread(() -> mListener.onProgramListChanged(action, groupId));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onProgramSelectionChangedFromNative(int unselectedGroupId, int selectedGroupId) {
+        postToMainThread(() -> mListener.onProgramSelectionChanged(unselectedGroupId, selectedGroupId));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onTitlesChangedFromNative() {
+        postToMainThread(mListener::onTitlesChanged);
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onTitleSelectionChangedFromNative(Title title, int index) {
+        postToMainThread(() -> mListener.onTitleSelectionChanged(title, index));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onChapterSelectionChangedFromNative(Title title, int titleIndex,
+                                                     Chapter chapter, int chapterIndex) {
+        postToMainThread(() -> mListener.onChapterSelectionChanged(title, titleIndex,
+                                                                   chapter, chapterIndex));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onRecordingChangedFromNative(boolean recording, String filePath) {
+        postToMainThread(() -> mListener.onRecordingChanged(recording, filePath));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onScreenshotTakenFromNative(String filePath) {
+        postToMainThread(() -> mListener.onScreenshotTaken(filePath));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onMediaParsedFromNative(Media media) {
+        postMediaCallback(media, mListener::onMediaParsed);
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onMediaMetaChangedFromNative(Media media) {
+        postMediaCallback(media, mListener::onMediaMetaChanged);
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onMediaSubItemsChangedFromNative(Media media) {
+        postMediaCallback(media, mListener::onMediaSubItemsChanged);
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onMediaAttachmentsAddedFromNative(Media media, Picture[] pictures) {
+        postMediaCallback(media, m -> mListener.onMediaAttachmentsAdded(m, pictures));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onNextFrameStatusFromNative(int status) {
+        postToMainThread(() -> mListener.onNextFrameStatus(status));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onPreviousFrameStatusFromNative(int status) {
+        postToMainThread(() -> mListener.onPreviousFrameStatus(status));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onVoutChangedFromNative(int count) {
+        postToMainThread(() -> {
+            synchronized (this) {
+                mVoutCount = count;
+            }
+            mListener.onVoutChanged(count);
+            /* FIXME: This is a hack to ensure the video surface is correctly
+             * setup and doesn't appear black when using libvlcjni. */
+            updateVideoSurfaces();
+        });
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onCorkChangedFromNative(boolean corked) {
+        postToMainThread(() -> mListener.onCorkChanged(corked));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onAudioVolumeChangedFromNative(float volume) {
+        postToMainThread(() -> mListener.onAudioVolumeChanged(volume));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onAudioMuteChangedFromNative(boolean muted) {
+        postToMainThread(() -> mListener.onAudioMuteChanged(muted));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onAudioDeviceChangedFromNative(String device) {
+        postToMainThread(() -> mListener.onAudioDeviceChanged(device));
     }
 
     public boolean canDoPassthrough() {
@@ -1474,7 +1934,7 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     private native void nativeRelease();
     private native void nativeSetMedia(IMedia media);
     private native void nativePlay();
-    private native void nativeStop();
+    private native boolean nativeStopAsync();
     private native int nativeSetRenderer(RendererItem item);
     private native void nativeSetVideoTitleDisplay(int position, int timeout);
     private native float nativeGetScale();

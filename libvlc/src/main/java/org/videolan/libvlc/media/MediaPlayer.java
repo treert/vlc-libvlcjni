@@ -155,7 +155,7 @@ public class MediaPlayer
     }
 
     public void stop() throws IllegalStateException {
-        mMediaPlayer.stop();
+        mMediaPlayer.stopAsync();
     }
 
     public void pause() throws IllegalStateException {

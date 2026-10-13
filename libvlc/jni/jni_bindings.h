@@ -75,6 +75,48 @@ METHOD(MediaPlayer, createTitleFromNative, GetStaticMethodID,
     "(JLjava/lang/String;I)Lorg/videolan/libvlc/MediaPlayer$Title;")
 METHOD(MediaPlayer, createChapterFromNative, GetStaticMethodID,
     "(JJLjava/lang/String;)Lorg/videolan/libvlc/MediaPlayer$Chapter;")
+METHOD(MediaPlayer, onMediaChangedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/Media;)V")
+METHOD(MediaPlayer, onMediaStoppingFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/Media;I)V")
+METHOD(MediaPlayer, onStateChangedFromNative, GetMethodID, "(I)V")
+METHOD(MediaPlayer, onBufferingChangedFromNative, GetMethodID, "(F)V")
+METHOD(MediaPlayer, onRateChangedFromNative, GetMethodID, "(F)V")
+METHOD(MediaPlayer, onCapabilitiesChangedFromNative, GetMethodID, "(II)V")
+METHOD(MediaPlayer, onPositionChangedFromNative, GetMethodID, "(JD)V")
+METHOD(MediaPlayer, onLengthChangedFromNative, GetMethodID, "(J)V")
+METHOD(MediaPlayer, onTrackListChangedFromNative, GetMethodID,
+    "(IILjava/lang/String;)V")
+METHOD(MediaPlayer, onTrackSelectionChangedFromNative, GetMethodID,
+    "(ILjava/lang/String;Ljava/lang/String;)V")
+METHOD(MediaPlayer, onProgramListChangedFromNative, GetMethodID, "(II)V")
+METHOD(MediaPlayer, onProgramSelectionChangedFromNative, GetMethodID, "(II)V")
+METHOD(MediaPlayer, onTitlesChangedFromNative, GetMethodID, "()V")
+METHOD(MediaPlayer, onTitleSelectionChangedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/MediaPlayer$Title;I)V")
+METHOD(MediaPlayer, onChapterSelectionChangedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/MediaPlayer$Title;I"
+    "Lorg/videolan/libvlc/MediaPlayer$Chapter;I)V")
+METHOD(MediaPlayer, onRecordingChangedFromNative, GetMethodID,
+    "(ZLjava/lang/String;)V")
+METHOD(MediaPlayer, onScreenshotTakenFromNative, GetMethodID,
+    "(Ljava/lang/String;)V")
+METHOD(MediaPlayer, onMediaParsedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/Media;)V")
+METHOD(MediaPlayer, onMediaMetaChangedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/Media;)V")
+METHOD(MediaPlayer, onMediaSubItemsChangedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/Media;)V")
+METHOD(MediaPlayer, onMediaAttachmentsAddedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/Media;[Lorg/videolan/libvlc/Picture;)V")
+METHOD(MediaPlayer, onNextFrameStatusFromNative, GetMethodID, "(I)V")
+METHOD(MediaPlayer, onPreviousFrameStatusFromNative, GetMethodID, "(I)V")
+METHOD(MediaPlayer, onVoutChangedFromNative, GetMethodID, "(I)V")
+METHOD(MediaPlayer, onCorkChangedFromNative, GetMethodID, "(Z)V")
+METHOD(MediaPlayer, onAudioVolumeChangedFromNative, GetMethodID, "(F)V")
+METHOD(MediaPlayer, onAudioMuteChangedFromNative, GetMethodID, "(Z)V")
+METHOD(MediaPlayer, onAudioDeviceChangedFromNative, GetMethodID,
+    "(Ljava/lang/String;)V")
 
 FIELD(MediaPlayer_Equalizer, mInstance, "J")
 

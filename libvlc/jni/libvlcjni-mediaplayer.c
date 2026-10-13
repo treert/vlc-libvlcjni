@@ -20,7 +20,7 @@
  * Inc., 51 Franklin Street, Fifth Floor, Boston MA 02110-1301, USA.
  *****************************************************************************/
 
-#include <pthread.h>
+#include <stdarg.h>
 #include <stdlib.h>
 
 #include "libvlcjni-vlcobject.h"
@@ -28,36 +28,10 @@
 #define THREAD_NAME "libvlcjni"
 JNIEnv *jni_get_env(const char *name);
 
-static const libvlc_event_type_t mp_events[] = {
-    libvlc_MediaPlayerMediaChanged,
-    libvlc_MediaPlayerOpening,
-    libvlc_MediaPlayerBuffering,
-    libvlc_MediaPlayerPlaying,
-    libvlc_MediaPlayerPaused,
-    libvlc_MediaPlayerStopped,
-    libvlc_MediaPlayerStopping,
-    libvlc_MediaPlayerEncounteredError,
-    libvlc_MediaPlayerTimeChanged,
-    libvlc_MediaPlayerPositionChanged,
-    libvlc_MediaPlayerVout,
-    libvlc_MediaPlayerESAdded,
-    libvlc_MediaPlayerESDeleted,
-    libvlc_MediaPlayerESSelected,
-    libvlc_MediaPlayerSeekableChanged,
-    libvlc_MediaPlayerPausableChanged,
-    libvlc_MediaPlayerLengthChanged,
-    libvlc_MediaPlayerRecordChanged,
-    -1,
-};
-
 struct vlcjni_object_sys
 {
     jobject jwindow;
     libvlc_video_viewpoint_t *p_vp;
-
-    pthread_mutex_t     stop_lock;
-    pthread_cond_t      stop_cond;
-    bool                stopped;
 };
 
 static libvlc_equalizer_t *
@@ -80,90 +54,466 @@ VLCJniObject_setInstance(JNIEnv *env, jobject thiz, libvlc_equalizer_t *p_eq)
                          (jlong)(intptr_t)p_eq);
 }
 
-static bool
-MediaPlayer_event_cb(vlcjni_object *p_obj, const libvlc_event_t *p_ev,
-                     java_event *p_java_event)
+static jobject
+mediaplayer_title_to_object(JNIEnv *env, const libvlc_title_description_t *p_title);
+
+static jobject
+mediaplayer_chapter_to_object(JNIEnv *env,
+                              const libvlc_chapter_description_t *p_chapter);
+
+/* Call a MediaPlayer method from a libvlc callback */
+static void
+MediaPlayer_call(JNIEnv *env, vlcjni_object *p_obj, jmethodID method, ...)
 {
-    switch (p_ev->type)
+    jobject thiz = (*env)->NewLocalRef(env, p_obj->weak_thiz);
+    if (!thiz)
+        return;
+
+    va_list args;
+    va_start(args, method);
+    (*env)->CallVoidMethodV(env, thiz, method, args);
+    va_end(args);
+
+    if ((*env)->ExceptionCheck(env))
+        (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, thiz);
+}
+
+/* Call a MediaPlayer method taking a Media, that the Java side releases, and
+   an optional second argument */
+static void
+MediaPlayer_callWithMedia(JNIEnv *env, vlcjni_object *p_obj, jmethodID method,
+                          libvlc_media_t *media, jvalue arg)
+{
+    jobject thiz = (*env)->NewLocalRef(env, p_obj->weak_thiz);
+    if (!thiz)
+        return;
+
+    jobject jmedia = media ? media_to_jobject(env, media) : NULL;
+    if (!media || jmedia)
     {
-        case libvlc_MediaPlayerStopped:
-            pthread_mutex_lock(&p_obj->p_sys->stop_lock);
-            if (!p_obj->p_sys->stopped)
-            {
-                p_obj->p_sys->stopped = true;
-                pthread_cond_signal(&p_obj->p_sys->stop_cond);
-            }
-            pthread_mutex_unlock(&p_obj->p_sys->stop_lock);
-            break;
-        case libvlc_MediaPlayerBuffering:
-            p_java_event->argf1 = p_ev->u.media_player_buffering.new_cache;
-            break;
-        case libvlc_MediaPlayerPositionChanged:
-            p_java_event->argf1 = p_ev->u.media_player_position_changed.new_position;
-            break;
-        case libvlc_MediaPlayerTimeChanged:
-            p_java_event->arg1 = p_ev->u.media_player_time_changed.new_time;
-            break;
-        case libvlc_MediaPlayerVout:
-            p_java_event->arg1 = p_ev->u.media_player_vout.new_count;
-            break;
-        case libvlc_MediaPlayerESAdded:
-        case libvlc_MediaPlayerESDeleted:
-        case libvlc_MediaPlayerESSelected:
-            p_java_event->arg1 = p_ev->u.media_player_es_changed.i_type;
-            p_java_event->arg2 = p_ev->u.media_player_es_changed.i_id;
-            break;
-        case libvlc_MediaPlayerSeekableChanged:
-            p_java_event->arg1 = p_ev->u.media_player_seekable_changed.new_seekable;
-            break;
-        case libvlc_MediaPlayerPausableChanged:
-            p_java_event->arg1 = p_ev->u.media_player_pausable_changed.new_pausable;
-            break;
-        case libvlc_MediaPlayerLengthChanged:
-            p_java_event->arg1 = p_ev->u.media_player_length_changed.new_length;
-            break;
-        case libvlc_MediaPlayerRecordChanged:
-            p_java_event->arg1 = p_ev->u.media_player_record_changed.recording;
-            p_java_event->argc1 = p_ev->u.media_player_record_changed.recorded_file_path;
-            break;
+        const jvalue args[] = { { .l = jmedia }, arg };
+        (*env)->CallVoidMethodA(env, thiz, method, args);
     }
-    p_java_event->type = p_ev->type;
+
+    if ((*env)->ExceptionCheck(env))
+        (*env)->ExceptionClear(env);
+    if (jmedia)
+        (*env)->DeleteLocalRef(env, jmedia);
+    (*env)->DeleteLocalRef(env, thiz);
+}
+
+static void
+on_media_changed(void *opaque, libvlc_media_t *media)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_callWithMedia(env, opaque,
+                                  fields.MediaPlayer_onMediaChangedFromNative,
+                                  media, (jvalue) { 0 });
+}
+
+static void
+on_media_stopping(void *opaque, libvlc_media_t *media,
+                  libvlc_stopping_reason_t reason)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_callWithMedia(env, opaque,
+                                  fields.MediaPlayer_onMediaStoppingFromNative,
+                                  media, (jvalue) { .i = reason });
+}
+
+static void
+on_state_changed(void *opaque, libvlc_state_t state)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque, fields.MediaPlayer_onStateChangedFromNative,
+                         (jint) state);
+}
+
+static void
+on_buffering_changed(void *opaque, float buffering)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque,
+                         fields.MediaPlayer_onBufferingChangedFromNative,
+                         (jfloat) buffering);
+}
+
+static void
+on_rate_changed(void *opaque, float rate)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque, fields.MediaPlayer_onRateChangedFromNative,
+                         (jfloat) rate);
+}
+
+static void
+on_capabilities_changed(void *opaque, libvlc_capability_t old_caps,
+                        libvlc_capability_t new_caps)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque,
+                         fields.MediaPlayer_onCapabilitiesChangedFromNative,
+                         (jint) old_caps, (jint) new_caps);
+}
+
+static void
+on_position_changed(void *opaque, libvlc_time_t time, double pos)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque,
+                         fields.MediaPlayer_onPositionChangedFromNative,
+                         (jlong) time, (jdouble) pos);
+}
+
+static void
+on_length_changed(void *opaque, libvlc_time_t length)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque, fields.MediaPlayer_onLengthChangedFromNative,
+                         (jlong) length);
+}
+
+static void
+on_track_list_changed(void *opaque, libvlc_list_action_t action,
+                      libvlc_track_type_t type, const char *id)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (!env)
+        return;
+
+    jstring jid = vlcNewStringUTF(env, id);
+    if (!jid)
+        return;
+
+    MediaPlayer_call(env, opaque, fields.MediaPlayer_onTrackListChangedFromNative,
+                     (jint) action, (jint) type, jid);
+    (*env)->DeleteLocalRef(env, jid);
+}
+
+static void
+on_track_selection_changed(void *opaque, libvlc_track_type_t type,
+                           const char *unselected_id, const char *selected_id)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (!env)
+        return;
+
+    jstring junselected = vlcNewStringUTF(env, unselected_id);
+    jstring jselected = vlcNewStringUTF(env, selected_id);
+
+    MediaPlayer_call(env, opaque,
+                     fields.MediaPlayer_onTrackSelectionChangedFromNative,
+                     (jint) type, junselected, jselected);
+
+    if (junselected)
+        (*env)->DeleteLocalRef(env, junselected);
+    if (jselected)
+        (*env)->DeleteLocalRef(env, jselected);
+}
+
+static void
+on_program_list_changed(void *opaque, libvlc_list_action_t action, int group_id)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque,
+                         fields.MediaPlayer_onProgramListChangedFromNative,
+                         (jint) action, (jint) group_id);
+}
+
+static void
+on_program_selection_changed(void *opaque, int unselected_group_id,
+                             int selected_group_id)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque,
+                         fields.MediaPlayer_onProgramSelectionChangedFromNative,
+                         (jint) unselected_group_id, (jint) selected_group_id);
+}
+
+static void
+on_titles_changed(void *opaque)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque, fields.MediaPlayer_onTitlesChangedFromNative);
+}
+
+static void
+on_title_selection_changed(void *opaque, const libvlc_title_description_t *title,
+                           unsigned idx)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (!env)
+        return;
+
+    jobject jtitle = mediaplayer_title_to_object(env, title);
+    if (!jtitle)
+        return;
+
+    MediaPlayer_call(env, opaque,
+                     fields.MediaPlayer_onTitleSelectionChangedFromNative,
+                     jtitle, (jint) idx);
+    (*env)->DeleteLocalRef(env, jtitle);
+}
+
+static void
+on_chapter_selection_changed(void *opaque,
+                             const libvlc_title_description_t *title,
+                             unsigned title_idx,
+                             const libvlc_chapter_description_t *chapter,
+                             unsigned chapter_idx)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (!env)
+        return;
+
+    jobject jtitle = mediaplayer_title_to_object(env, title);
+    jobject jchapter = mediaplayer_chapter_to_object(env, chapter);
+
+    if (jtitle && jchapter)
+        MediaPlayer_call(env, opaque,
+                         fields.MediaPlayer_onChapterSelectionChangedFromNative,
+                         jtitle, (jint) title_idx, jchapter, (jint) chapter_idx);
+
+    if (jtitle)
+        (*env)->DeleteLocalRef(env, jtitle);
+    if (jchapter)
+        (*env)->DeleteLocalRef(env, jchapter);
+}
+
+static void
+on_recording_changed(void *opaque, bool recording, const char *file_path)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (!env)
+        return;
+
+    jstring jpath = vlcNewStringUTF(env, file_path);
+
+    MediaPlayer_call(env, opaque, fields.MediaPlayer_onRecordingChangedFromNative,
+                     (jboolean) recording, jpath);
+
+    if (jpath)
+        (*env)->DeleteLocalRef(env, jpath);
+}
+
+static void
+on_screenshot_taken(void *opaque, const char *file_path)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (!env)
+        return;
+
+    jstring jpath = vlcNewStringUTF(env, file_path);
+    if (!jpath)
+        return;
+
+    MediaPlayer_call(env, opaque, fields.MediaPlayer_onScreenshotTakenFromNative,
+                     jpath);
+    (*env)->DeleteLocalRef(env, jpath);
+}
+
+static void
+on_media_parsed(void *opaque, libvlc_media_t *media)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_callWithMedia(env, opaque,
+                                  fields.MediaPlayer_onMediaParsedFromNative,
+                                  media, (jvalue) { 0 });
+}
+
+static void
+on_media_meta_changed(void *opaque, libvlc_media_t *media)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_callWithMedia(env, opaque,
+                                  fields.MediaPlayer_onMediaMetaChangedFromNative,
+                                  media, (jvalue) { 0 });
+}
+
+static void
+on_media_subitems_changed(void *opaque, libvlc_media_t *media)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_callWithMedia(env, opaque,
+                                  fields.MediaPlayer_onMediaSubItemsChangedFromNative,
+                                  media, (jvalue) { 0 });
+}
+
+static void
+on_media_attachments_added(void *opaque, libvlc_media_t *media,
+                           libvlc_picture_list_t *list)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (!env)
+        return;
+
+    jobjectArray jpictures = picture_list_to_jobjectArray(env, list);
+    if (!jpictures)
+    {
+        if ((*env)->ExceptionCheck(env))
+            (*env)->ExceptionClear(env);
+        return;
+    }
+
+    MediaPlayer_callWithMedia(env, opaque,
+                              fields.MediaPlayer_onMediaAttachmentsAddedFromNative,
+                              media, (jvalue) { .l = jpictures });
+    (*env)->DeleteLocalRef(env, jpictures);
+}
+
+static void
+on_next_frame_status(void *opaque, int status)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque, fields.MediaPlayer_onNextFrameStatusFromNative,
+                         (jint) status);
+}
+
+static void
+on_prev_frame_status(void *opaque, int status)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque,
+                         fields.MediaPlayer_onPreviousFrameStatusFromNative,
+                         (jint) status);
+}
+
+static void
+on_vout_changed(void *opaque, unsigned vout_count)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque, fields.MediaPlayer_onVoutChangedFromNative,
+                         (jint) vout_count);
+}
+
+static void
+on_cork_changed(void *opaque, bool corked)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque, fields.MediaPlayer_onCorkChangedFromNative,
+                         (jboolean) corked);
+}
+
+static void
+on_audio_volume_changed(void *opaque, float volume)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque,
+                         fields.MediaPlayer_onAudioVolumeChangedFromNative,
+                         (jfloat) volume);
+}
+
+static void
+on_audio_mute_changed(void *opaque, bool muted)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (env)
+        MediaPlayer_call(env, opaque,
+                         fields.MediaPlayer_onAudioMuteChangedFromNative,
+                         (jboolean) muted);
+}
+
+static void
+on_audio_device_changed(void *opaque, const char *device)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (!env)
+        return;
+
+    jstring jdevice = vlcNewStringUTF(env, device);
+
+    MediaPlayer_call(env, opaque,
+                     fields.MediaPlayer_onAudioDeviceChangedFromNative, jdevice);
+
+    if (jdevice)
+        (*env)->DeleteLocalRef(env, jdevice);
+}
+
+static const struct libvlc_media_player_cbs mp_cbs = {
+    .version = 0,
+    .on_media_changed = on_media_changed,
+    .on_media_stopping = on_media_stopping,
+    .on_state_changed = on_state_changed,
+    .on_buffering_changed = on_buffering_changed,
+    .on_rate_changed = on_rate_changed,
+    .on_capabilities_changed = on_capabilities_changed,
+    .on_position_changed = on_position_changed,
+    .on_length_changed = on_length_changed,
+    .on_track_list_changed = on_track_list_changed,
+    .on_track_selection_changed = on_track_selection_changed,
+    .on_program_list_changed = on_program_list_changed,
+    .on_program_selection_changed = on_program_selection_changed,
+    .on_titles_changed = on_titles_changed,
+    .on_title_selection_changed = on_title_selection_changed,
+    .on_chapter_selection_changed = on_chapter_selection_changed,
+    .on_recording_changed = on_recording_changed,
+    .on_screenshot_taken = on_screenshot_taken,
+    .on_media_parsed = on_media_parsed,
+    .on_media_meta_changed = on_media_meta_changed,
+    .on_media_subitems_changed = on_media_subitems_changed,
+    .on_media_attachments_added = on_media_attachments_added,
+    .on_next_frame_status = on_next_frame_status,
+    .on_prev_frame_status = on_prev_frame_status,
+    .on_vout_changed = on_vout_changed,
+    .on_cork_changed = on_cork_changed,
+    .on_audio_volume_changed = on_audio_volume_changed,
+    .on_audio_mute_changed = on_audio_mute_changed,
+    .on_audio_device_changed = on_audio_device_changed,
+};
+
+static bool
+MediaPlayer_newPrepare(JNIEnv *env, jobject thiz, vlcjni_object *p_obj,
+                       jobject jwindow)
+{
+    p_obj->p_sys = calloc(1, sizeof(vlcjni_object_sys));
+    if (p_obj->p_sys)
+        p_obj->p_sys->jwindow = (*env)->NewGlobalRef(env, jwindow);
+
+    if (!p_obj->p_sys || !p_obj->p_sys->jwindow)
+    {
+        free(p_obj->p_sys);
+        VLCJniObject_release(env, thiz, p_obj);
+        throw_Exception(env, VLCJNI_EX_OUT_OF_MEMORY,
+                        "can't create MediaPlayer instance");
+        return false;
+    }
     return true;
 }
 
 static void
-MediaPlayer_newCommon(JNIEnv *env, jobject thiz, vlcjni_object *p_obj,
-                      jobject jwindow)
+MediaPlayer_newCommon(JNIEnv *env, jobject thiz, vlcjni_object *p_obj)
 {
-    p_obj->p_sys = calloc(1, sizeof(vlcjni_object_sys));
-
-    if (!p_obj->u.p_mp || !p_obj->p_sys)
+    if (!p_obj->u.p_mp)
     {
+        (*env)->DeleteGlobalRef(env, p_obj->p_sys->jwindow);
+        free(p_obj->p_sys);
         VLCJniObject_release(env, thiz, p_obj);
-        throw_Exception(env,
-                        !p_obj->u.p_mp ? VLCJNI_EX_ILLEGAL_STATE : VLCJNI_EX_OUT_OF_MEMORY,
+        throw_Exception(env, VLCJNI_EX_ILLEGAL_STATE,
                         "can't create MediaPlayer instance");
         return;
     }
-    p_obj->p_sys->jwindow = (*env)->NewGlobalRef(env, jwindow);
-    if (!p_obj->p_sys->jwindow)
-    {
-        VLCJniObject_release(env, thiz, p_obj);
-        throw_Exception(env, VLCJNI_EX_ILLEGAL_STATE,
-                             "can't create MediaPlayer instance");
-        return;
-    }
     libvlc_media_player_set_android_context(p_obj->u.p_mp, p_obj->p_sys->jwindow);
-
-    pthread_mutex_init(&p_obj->p_sys->stop_lock, NULL);
-    pthread_cond_init(&p_obj->p_sys->stop_cond, NULL);
-    p_obj->p_sys->stopped = true;
-
-    VLCJniObject_attachEvents(p_obj, MediaPlayer_event_cb,
-                              libvlc_media_player_event_manager(p_obj->u.p_mp),
-                              mp_events);
 }
-
 
 void
 Java_org_videolan_libvlc_MediaPlayer_nativeNewFromLibVlc(JNIEnv *env,
@@ -172,12 +522,12 @@ Java_org_videolan_libvlc_MediaPlayer_nativeNewFromLibVlc(JNIEnv *env,
                                                          jobject jwindow)
 {
     vlcjni_object *p_obj = VLCJniObject_newFromJavaLibVlc(env, thiz, libvlc);
-    if (!p_obj)
+    if (!p_obj || !MediaPlayer_newPrepare(env, thiz, p_obj, jwindow))
         return;
 
     /* Create a media player playing environment */
-    p_obj->u.p_mp = libvlc_media_player_new(p_obj->p_libvlc);
-    MediaPlayer_newCommon(env, thiz, p_obj, jwindow);
+    p_obj->u.p_mp = libvlc_media_player_new(p_obj->p_libvlc, &mp_cbs, p_obj);
+    MediaPlayer_newCommon(env, thiz, p_obj);
 }
 
 void
@@ -194,11 +544,13 @@ Java_org_videolan_libvlc_MediaPlayer_nativeNewFromMedia(JNIEnv *env,
         return;
 
     p_obj = VLCJniObject_newFromJavaLibVlc(env, thiz, libvlc);
-    if (!p_obj)
+    if (!p_obj || !MediaPlayer_newPrepare(env, thiz, p_obj, jwindow))
         return;
+
     p_obj->u.p_mp = libvlc_media_player_new_from_media(p_obj->p_libvlc,
-                                                       p_m_obj->u.p_m);
-    MediaPlayer_newCommon(env, thiz, p_obj, jwindow);
+                                                       p_m_obj->u.p_m,
+                                                       &mp_cbs, p_obj);
+    MediaPlayer_newCommon(env, thiz, p_obj);
 }
 
 void
@@ -215,9 +567,6 @@ Java_org_videolan_libvlc_MediaPlayer_nativeRelease(JNIEnv *env, jobject thiz)
         (*env)->DeleteGlobalRef(env, p_obj->p_sys->jwindow);
 
     free(p_obj->p_sys->p_vp);
-
-    pthread_mutex_destroy(&p_obj->p_sys->stop_lock);
-    pthread_cond_destroy(&p_obj->p_sys->stop_cond);
 
     free(p_obj->p_sys);
 
@@ -338,23 +687,37 @@ Java_org_videolan_libvlc_MediaPlayer_nativePlay(JNIEnv *env, jobject thiz)
     libvlc_media_player_play(p_obj->u.p_mp);
 }
 
+jboolean
+Java_org_videolan_libvlc_MediaPlayer_nativeStopAsync(JNIEnv *env, jobject thiz)
+{
+    vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
+
+    if (!p_obj)
+        return JNI_FALSE;
+
+    return libvlc_media_player_stop_async(p_obj->u.p_mp) == 0;
+}
+
 void
-Java_org_videolan_libvlc_MediaPlayer_nativeStop(JNIEnv *env, jobject thiz)
+Java_org_videolan_libvlc_MediaPlayer_nextFrame(JNIEnv *env, jobject thiz)
 {
     vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
 
     if (!p_obj)
         return;
 
-    pthread_mutex_lock(&p_obj->p_sys->stop_lock);
-    p_obj->p_sys->stopped = false;
-    int ret = libvlc_media_player_stop_async(p_obj->u.p_mp);
-    if (ret == 0)
-        while (!p_obj->p_sys->stopped)
-            pthread_cond_wait(&p_obj->p_sys->stop_cond, &p_obj->p_sys->stop_lock);
-    else
-        p_obj->p_sys->stopped = true;
-    pthread_mutex_unlock(&p_obj->p_sys->stop_lock);
+    libvlc_media_player_next_frame(p_obj->u.p_mp);
+}
+
+void
+Java_org_videolan_libvlc_MediaPlayer_previousFrame(JNIEnv *env, jobject thiz)
+{
+    vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
+
+    if (!p_obj)
+        return;
+
+    libvlc_media_player_previous_frame(p_obj->u.p_mp);
 }
 
 void
@@ -589,7 +952,7 @@ Java_org_videolan_libvlc_MediaPlayer_nativeSetAudioOutputDevice(JNIEnv *env,
 }
 
 static jobject
-mediaplayer_title_to_object(JNIEnv *env, libvlc_title_description_t *p_title)
+mediaplayer_title_to_object(JNIEnv *env, const libvlc_title_description_t *p_title)
 {
     jstring jname = NULL;
 
@@ -650,7 +1013,7 @@ error:
 
 static jobject
 mediaplayer_chapter_to_object(JNIEnv *env,
-                              libvlc_chapter_description_t *p_chapter)
+                              const libvlc_chapter_description_t *p_chapter)
 {
     jstring jname = NULL;
 
