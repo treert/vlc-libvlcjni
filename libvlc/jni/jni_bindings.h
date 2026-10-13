@@ -134,6 +134,9 @@ METHOD(RendererDiscoverer, createDescriptionFromNative, GetStaticMethodID,
 METHOD(RendererDiscoverer, createItemFromNative, GetStaticMethodID,
     "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IJ)"
     "Lorg/videolan/libvlc/RendererItem;")
+METHOD(RendererDiscoverer, onItemAddedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/RendererItem;)V")
+METHOD(RendererDiscoverer, onItemRemovedFromNative, GetMethodID, "(J)V")
 
 METHOD(Dialog, displayErrorFromNative, GetStaticMethodID,
     "(Ljava/lang/String;Ljava/lang/String;)V")

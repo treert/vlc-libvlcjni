@@ -23,16 +23,14 @@ package org.videolan.libvlc;
 import java.util.ArrayList;
 import java.util.List;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.collection.LongSparseArray;
 
 import org.videolan.libvlc.interfaces.AbstractVLCEvent;
 import org.videolan.libvlc.interfaces.ILibVLC;
 
 public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
     private final static String TAG = "LibVLC/RendererDiscoverer";
-
-    final List<RendererItem> mRenderers = new ArrayList<>();
 
     public static class Event extends AbstractVLCEvent {
 
@@ -58,6 +56,44 @@ public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
         }
     }
 
+    /**
+     * RendererDiscoverer listener. All callbacks are called from the main
+     * thread.
+     *
+     * Avoid blocking operations in callbacks as {@link RendererDiscoverer#release()} waits
+     * for the running callback to return.
+     *
+     * Don't call {@link RendererDiscoverer#release()} (or {@link RendererDiscoverer#stop()}) from a callback.
+     */
+    public interface Listener {
+        /**
+         * Called when the discoverer added an item
+         *
+         * @param item the added renderer item
+         *
+         * The RendererItem passed to callbacks are owned by the RendererDiscoverer,
+         * call {@link RendererItem#retain()} to keep them after
+         * {@link #onItemRemoved} or after the RendererDiscoverer is released.
+         */
+        void onItemAdded(@NonNull RendererItem item);
+
+        /**
+         * Called when the discoverer removed an item
+         *
+         * @param item the removed renderer item
+         *
+         * The RendererItem passed to callbacks are owned by the RendererDiscoverer,
+         * call {@link RendererItem#retain()} to keep them after
+         * {@link #onItemRemoved} or after the RendererDiscoverer is released.
+         */
+        default void onItemRemoved(@NonNull RendererItem item) {}
+    }
+
+    private final Listener mListener;
+
+    /* Discovered items, guarded by itself */
+    final List<RendererItem> mRenderers = new ArrayList<>();
+
     @SuppressWarnings("unused") /* Used from JNI */
     private static RendererItem createItemFromNative(String name, String type, String iconUrl, int flags, long ref) {
         return new RendererItem(name, type, iconUrl, flags, ref);
@@ -66,13 +102,17 @@ public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
     public interface EventListener extends AbstractVLCEvent.Listener<RendererDiscoverer.Event> {}
 
     /**
-     * Create a MediaDiscover.
+     * Create a RendererDiscoverer.
      *
      * @param ILibVLC a valid LibVLC
      * @param name Name of the vlc service discovery.
+     * @param listener see {@link Listener}
      */
-    public RendererDiscoverer(ILibVLC ILibVLC, String name) {
+    public RendererDiscoverer(ILibVLC ILibVLC, String name, @NonNull Listener listener) {
         super(ILibVLC);
+        if (listener == null)
+            throw new IllegalArgumentException("listener is null");
+        mListener = listener;
         nativeNew(ILibVLC, name);
     }
 
@@ -82,7 +122,7 @@ public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
      * @return true the service is started
      */
     public boolean start() {
-        if (isReleased()) throw new IllegalStateException("MediaDiscoverer is released");
+        if (isReleased()) throw new IllegalStateException("RendererDiscoverer is released");
         return nativeStart();
     }
 
@@ -92,7 +132,6 @@ public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
      */
     public void stop() {
         if (isReleased()) throw new IllegalStateException("MediaDiscoverer is released");
-        setEventListener(null);
         nativeStop();
         release();
     }
@@ -116,39 +155,52 @@ public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
 
     @Override
     protected Event onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
-        switch (eventType) {
-            case Event.ItemAdded:
-                return new Event(eventType, arg1, insertItemFromEvent(arg1));
-            case Event.ItemDeleted:
-                return new Event(eventType, arg1, removeItemFromEvent(arg1));
-            default:
-                return null;
-        }
-    }
-
-    private final LongSparseArray<RendererItem> index = new LongSparseArray<>();
-    private synchronized RendererItem insertItemFromEvent(long arg1) {
-        final RendererItem item = nativeNewItem(arg1);
-        index.put(arg1, item);
-        mRenderers.add(item);
-        return item;
-    }
-
-    private synchronized RendererItem removeItemFromEvent(long arg1) {
-        final RendererItem item = index.get(arg1);
-        if (item != null) {
-            index.remove(arg1);
-            mRenderers.remove(item);
-            item.release();
-        }
-        return item;
+        return null;
     }
 
     @Override
     protected void onReleaseNative() {
-        for (RendererItem item : mRenderers) item.release();
-        mRenderers.clear();
+        /* Stop the discovery and wait for its callbacks */
         nativeRelease();
+        synchronized (mRenderers) {
+            for (RendererItem item : mRenderers)
+                item.release();
+            mRenderers.clear();
+        }
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onItemAddedFromNative(RendererItem item) {
+        synchronized (mRenderers) {
+            mRenderers.add(item);
+        }
+        postToMainThread(() -> mListener.onItemAdded(item));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onItemRemovedFromNative(long ref) {
+        RendererItem item = null;
+        synchronized (mRenderers) {
+            for (RendererItem it : mRenderers) {
+                if (it.ref == ref) {
+                    item = it;
+                    break;
+                }
+            }
+            if (item == null)
+                return;
+        }
+        final RendererItem removedItem = item;
+        postToMainThread(() -> {
+            try {
+                mListener.onItemRemoved(removedItem);
+            } finally {
+                synchronized (mRenderers) {
+                    if (mRenderers.remove(removedItem))
+                        removedItem.release();
+                }
+            }
+        });
     }
 
     @SuppressWarnings("unused") /* Used from JNI */
@@ -162,5 +214,4 @@ public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
     private native boolean nativeStart();
     private native void nativeStop();
     private static native Description[] nativeList(ILibVLC ILibVLC);
-    private native RendererItem nativeNewItem(long ref);
 }

@@ -17,7 +17,7 @@ public class RendererItem extends VLCObject<RendererItem.Event> {
     final public String type;
     final String iconUrl;
     final int flags;
-    private final long ref;
+    final long ref;
 
     RendererItem(String name, String type, String iconUrl, int flags, long ref) {
         final int index = name.lastIndexOf('-');
