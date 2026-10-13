@@ -82,21 +82,6 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
     }
 
     /**
-     * see libvlc_state_t
-     */
-    class State {
-        public static final int NothingSpecial = 0;
-        public static final int Opening = 1;
-        /* deprecated public static final int Buffering = 2; */
-        public static final int Playing = 3;
-        public static final int Paused = 4;
-        public static final int Stopped = 5;
-        public static final int Ended = 6;
-        public static final int Error = 7;
-        public static final int MAX = 8;
-    }
-
-    /**
      * see libvlc_media_parse_flag_t
      */
     class Parse {

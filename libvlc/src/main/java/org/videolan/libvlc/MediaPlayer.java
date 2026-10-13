@@ -61,6 +61,20 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
      */
     private Boolean mUseOrientationFromBounds = false;
 
+    /**
+     * see libvlc_state_t
+     */
+    public static class State {
+        public static final int NothingSpecial = 0;
+        public static final int Opening = 1;
+        public static final int Playing = 2;
+        public static final int Paused = 3;
+        public static final int Stopped = 4;
+        public static final int Stopping = 5;
+        public static final int Error = 6;
+        public static final int MAX = 7;
+    }
+
     public static class Event extends AbstractVLCEvent {
         public static final int MediaChanged        = 0x100;
         //public static final int NothingSpecial      = 0x101;
@@ -1280,7 +1294,7 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     public native void pause();
 
     /**
-     * Get player state.
+     * Get player state, see {@link State}.
      */
     public native int getPlayerState();
 
