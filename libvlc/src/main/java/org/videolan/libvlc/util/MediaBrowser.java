@@ -74,8 +74,8 @@ public class MediaBrowser {
         /**
          * Received when a media is removed (Happens only when you discover networks)
          * @param index
-         * @param media Released media, but cached attributes are still
-         * available (like media.getMrl())
+         * @param media Removed media, valid until this callback returns. Call
+         * {@link IMedia#retain()} to keep it after.
          */
         void onMediaRemoved(int index, IMedia media);
         /**
@@ -150,12 +150,10 @@ public class MediaBrowser {
     }
 
     private void startMediaDiscoverer(String discovererName) {
-        MediaDiscoverer md = new MediaDiscoverer(mILibVlc, discovererName);
+        MediaDiscoverer md = new MediaDiscoverer(mILibVlc, discovererName,
+                                                 mDiscovererListener);
         mMediaDiscoverers.add(md);
-        final MediaList ml = md.getMediaList();
-        ml.setEventListener(mDiscovererMediaListEventListener, mHandler);
-        ml.release();
-        if (!md.isReleased()) md.start();
+        md.start();
     }
 
     /**
@@ -270,6 +268,14 @@ public class MediaBrowser {
         mIgnoreList = list;
     }
 
+    /* Called from the main thread */
+    private void dispatch(Runnable runnable) {
+        if (mHandler != null)
+            mHandler.post(runnable);
+        else
+            runnable.run();
+    }
+
     private final MediaList.EventListener mBrowserMediaListEventListener = new MediaList.EventListener() {
         @Override
         public void onEvent(MediaList.Event event) {
@@ -290,32 +296,37 @@ public class MediaBrowser {
         }
     };
 
-    private final MediaList.EventListener mDiscovererMediaListEventListener = new MediaList.EventListener() {
+    private final MediaDiscoverer.Listener mDiscovererListener = new MediaDiscoverer.Listener() {
         @Override
-        public void onEvent(MediaList.Event event) {
-            if (mEventListener == null)
-                return;
-            final MediaList.Event mlEvent = event;
-            int index = -1;
-
+        public void onMediaAdded(IMedia parent, IMedia media) {
             /*
              * We use an intermediate array here since more than one MediaDiscoverer can be used
              */
-            switch (mlEvent.type) {
-            case MediaList.Event.ItemAdded:
-                mDiscovererMediaArray.add(mlEvent.media);
-                mEventListener.onMediaAdded(index, mlEvent.media);
-                break;
-            case MediaList.Event.ItemDeleted:
-                index = mDiscovererMediaArray.indexOf(mlEvent.media);
-                if (index != -1)
-                    mDiscovererMediaArray.remove(index);
-                if (index != -1)
-                    mEventListener.onMediaRemoved(index, mlEvent.media);
-                break;
-            case MediaList.Event.EndReached:
-                mEventListener.onBrowseEnd();
-            }
+            /* The discoverer keeps the media until onMediaRemoved() returns
+               or it is released by reset() */
+            mDiscovererMediaArray.add(media);
+            /* The event runs later, after the discoverer may release it */
+            media.retain();
+            dispatch(() -> {
+                if (mEventListener != null)
+                    mEventListener.onMediaAdded(-1, media);
+                media.release();
+            });
+        }
+
+        @Override
+        public void onMediaRemoved(IMedia media) {
+            final int index = mDiscovererMediaArray.indexOf(media);
+            if (index == -1)
+                return;
+            mDiscovererMediaArray.remove(index);
+            /* The discoverer releases the media once this returns */
+            media.retain();
+            dispatch(() -> {
+                if (mEventListener != null)
+                    mEventListener.onMediaRemoved(index, media);
+                media.release();
+            });
         }
     };
 }

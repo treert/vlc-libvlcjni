@@ -20,6 +20,45 @@
 
 #include "libvlcjni-vlcobject.h"
 
+#define THREAD_NAME "jni-mediadiscoverer"
+JNIEnv *jni_get_env(const char *name);
+
+static void
+MediaDiscoverer_call(vlcjni_object *p_obj, jmethodID method, jlong arg1,
+                     jlong arg2, bool b_two_args)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (!env)
+        return;
+
+    jobject thiz = (*env)->NewLocalRef(env, p_obj->weak_thiz);
+    if (!thiz)
+        return;
+
+    if (b_two_args)
+        (*env)->CallVoidMethod(env, thiz, method, arg1, arg2);
+    else
+        (*env)->CallVoidMethod(env, thiz, method, arg1);
+
+    if ((*env)->ExceptionCheck(env))
+        (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, thiz);
+}
+
+static void
+on_media_added(void *opaque, libvlc_media_t *parent, libvlc_media_t *media)
+{
+    MediaDiscoverer_call(opaque, fields.MediaDiscoverer_onMediaAddedFromNative,
+                         (jlong)(intptr_t) parent, (jlong)(intptr_t) media, true);
+}
+
+static void
+on_media_removed(void *opaque, libvlc_media_t *media)
+{
+    MediaDiscoverer_call(opaque, fields.MediaDiscoverer_onMediaRemovedFromNative,
+                         (jlong)(intptr_t) media, 0, false);
+}
+
 void
 Java_org_videolan_libvlc_MediaDiscoverer_nativeNew(JNIEnv *env,
                                                    jobject thiz, jobject libVlc,
@@ -41,7 +80,14 @@ Java_org_videolan_libvlc_MediaDiscoverer_nativeNew(JNIEnv *env,
         return;
     }
 
-    p_obj->u.p_md = libvlc_media_discoverer_new(p_obj->p_libvlc, p_name);
+    static const struct libvlc_media_discoverer_cbs cbs = {
+        .version = 0,
+        .on_media_added = on_media_added,
+        .on_media_removed = on_media_removed,
+    };
+
+    p_obj->u.p_md = libvlc_media_discoverer_new(p_obj->p_libvlc, p_name, &cbs,
+                                                p_obj);
 
     (*env)->ReleaseStringUTFChars(env, jname, p_name);
 

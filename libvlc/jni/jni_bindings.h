@@ -78,6 +78,8 @@ FIELD(MediaPlayer_Equalizer, mInstance, "J")
 METHOD(MediaDiscoverer, createDescriptionFromNative, GetStaticMethodID,
     "(Ljava/lang/String;Ljava/lang/String;I)"
     "Lorg/videolan/libvlc/MediaDiscoverer$Description;")
+METHOD(MediaDiscoverer, onMediaAddedFromNative, GetMethodID, "(JJ)V")
+METHOD(MediaDiscoverer, onMediaRemovedFromNative, GetMethodID, "(J)V")
 
 METHOD(RendererDiscoverer, createDescriptionFromNative, GetStaticMethodID,
     "(Ljava/lang/String;Ljava/lang/String;)"

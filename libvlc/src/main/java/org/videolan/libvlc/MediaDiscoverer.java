@@ -20,10 +20,14 @@
 
 package org.videolan.libvlc;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.videolan.libvlc.interfaces.AbstractVLCEvent;
 import org.videolan.libvlc.interfaces.ILibVLC;
+import org.videolan.libvlc.interfaces.IMedia;
+
+import java.util.ArrayList;
 
 @SuppressWarnings("unused, JniMissingFunction")
 public class MediaDiscoverer extends VLCObject<MediaDiscoverer.Event> {
@@ -37,6 +41,40 @@ public class MediaDiscoverer extends VLCObject<MediaDiscoverer.Event> {
         protected Event(int type) {
             super(type);
         }
+    }
+
+    /**
+     * MediaDiscoverer listener. All callbacks are called from the main thread.
+     *
+     * Avoid blocking operations in callbacks as {@link MediaDiscoverer#release()} waits
+     * for the running callback to return.
+     *
+     * Don't call {@link MediaDiscoverer#release()} from a callback.
+     */
+    public interface Listener {
+        /**
+         * Callback that notifies when the discoverer added a media
+         *
+         * @param parent parent of the new media, or null if there is no
+         * parents
+         * @param media the new added media
+         *
+         * The IMedia passed to callbacks are owned by the MediaDiscoverer, call
+         * {@link IMedia#retain()} to keep them after {@link #onMediaRemoved} or
+         * after the MediaDiscoverer is released.
+         */
+        default void onMediaAdded(@Nullable IMedia parent, @NonNull IMedia media) {}
+
+        /**
+         * Callback that notifies when the discoverer removed a media
+         *
+         * @param media the removed media
+         *
+         * The IMedia passed to callbacks are owned by the MediaDiscoverer, call
+         * {@link IMedia#retain()} to keep them after {@link #onMediaRemoved} or
+         * after the MediaDiscoverer is released.
+         */
+        default void onMediaRemoved(@NonNull IMedia media) {}
     }
 
     public static class Description {
@@ -70,16 +108,31 @@ public class MediaDiscoverer extends VLCObject<MediaDiscoverer.Event> {
 
     public interface EventListener extends AbstractVLCEvent.Listener<MediaDiscoverer.Event> {}
 
-    private MediaList mMediaList = null;
+    private final Listener mListener;
+
+    /* Discovered medias, guarded by itself */
+    private final ArrayList<Media> mMedias = new ArrayList<>();
+
+    /**
+     * Create a MediaDiscover.
+     *
+     * @param ILibVLC a valid LibVLC
+     * @param name Name of the vlc service discovery
+     */
+    public MediaDiscoverer(ILibVLC ILibVLC, String name) {
+        this(ILibVLC, name, null);
+    }
 
     /**
      * Create a MediaDiscover.
      *
      * @param ILibVLC a valid LibVLC
      * @param name Name of the vlc service discovery ("dsm", "upnp", "bonjour"...).
+     * @param listener see {@link Listener}
      */
-    public MediaDiscoverer(ILibVLC ILibVLC, String name) {
+    public MediaDiscoverer(ILibVLC ILibVLC, String name, @Nullable Listener listener) {
         super(ILibVLC);
+        mListener = listener != null ? listener : new Listener() {};
         nativeNew(ILibVLC, name);
     }
 
@@ -118,32 +171,53 @@ public class MediaDiscoverer extends VLCObject<MediaDiscoverer.Event> {
         return null;
     }
 
-    /**
-     * Get the MediaList associated with the MediaDiscoverer.
-     * This MediaDiscoverer should be alive (not released).
-     *
-     * @return MediaList. This MediaList should be released with {@link #release()}.
-     */
-    public MediaList getMediaList() {
-        synchronized (this) {
-            if (mMediaList != null) {
-                mMediaList.retain();
-                return mMediaList;
-            }
-        }
-        final MediaList mediaList = new MediaList(this);
-        synchronized (this) {
-            mMediaList = mediaList;
-            mMediaList.retain();
-            return mMediaList;
+    @Override
+    protected void onReleaseNative() {
+        /* Stop the discovery and wait for its callbacks */
+        nativeRelease();
+        synchronized (mMedias) {
+            for (Media media : mMedias)
+                media.release();
+            mMedias.clear();
         }
     }
 
-    @Override
-    protected void onReleaseNative() {
-        if (mMediaList != null)
-            mMediaList.release();
-        nativeRelease();
+    private Media findMediaLocked(long instance) {
+        for (Media media : mMedias)
+            if (media.getInstance() == instance)
+                return media;
+        return null;
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onMediaAddedFromNative(long parent, long instance) {
+        final Media media = new Media(mILibVLC, instance);
+        final Media parentMedia;
+        synchronized (mMedias) {
+            parentMedia = parent != 0 ? findMediaLocked(parent) : null;
+            mMedias.add(media);
+        }
+        postToMainThread(() -> mListener.onMediaAdded(parentMedia, media));
+    }
+
+    @SuppressWarnings("unused") /* Used from JNI */
+    private void onMediaRemovedFromNative(long instance) {
+        final Media media;
+        synchronized (mMedias) {
+            media = findMediaLocked(instance);
+            if (media == null)
+                return;
+        }
+        postToMainThread(() -> {
+            try {
+                mListener.onMediaRemoved(media);
+            } finally {
+                synchronized (mMedias) {
+                    if (mMedias.remove(media))
+                        media.release();
+                }
+            }
+        });
     }
 
     /**

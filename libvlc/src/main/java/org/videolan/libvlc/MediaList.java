@@ -57,15 +57,6 @@ public class MediaList extends VLCObject<IMediaList.Event> implements IMediaList
     }
 
     /**
-     * @param md Should not be released
-     */
-    protected MediaList(MediaDiscoverer md) {
-        super(md);
-        nativeNewFromMediaDiscoverer(md);
-        init();
-    }
-
-    /**
      * @param m Should not be released
      */
     protected MediaList(IMedia m) {
@@ -181,8 +172,6 @@ public class MediaList extends VLCObject<IMediaList.Event> implements IMediaList
 
     /* JNI */
     private native void nativeNewFromLibVlc(ILibVLC libvlc);
-
-    private native void nativeNewFromMediaDiscoverer(MediaDiscoverer md);
 
     private native void nativeNewFromMedia(IMedia m);
 
