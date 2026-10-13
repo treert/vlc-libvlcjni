@@ -63,7 +63,7 @@ Java_org_videolan_libvlc_MediaDiscoverer_nativeRelease(JNIEnv *env,
     if (!p_obj)
         return;
 
-    libvlc_media_discoverer_release(p_obj->u.p_md);
+    libvlc_media_discoverer_destroy(p_obj->u.p_md);
 
     VLCJniObject_release(env, thiz, p_obj);
 }

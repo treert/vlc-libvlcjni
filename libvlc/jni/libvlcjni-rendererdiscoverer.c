@@ -89,7 +89,7 @@ Java_org_videolan_libvlc_RendererDiscoverer_nativeRelease(JNIEnv *env,
     if (!p_obj)
         return;
 
-    libvlc_renderer_discoverer_release(p_obj->u.p_rd);
+    libvlc_renderer_discoverer_destroy(p_obj->u.p_rd);
 
     VLCJniObject_release(env, thiz, p_obj);
 }
@@ -214,7 +214,7 @@ Java_org_videolan_libvlc_RendererDiscoverer_nativeNewItem(JNIEnv *env, jobject t
     if (!p_obj)
         return NULL;
 
-    p_obj->u.p_r = libvlc_renderer_item_hold(item_ref);
+    p_obj->u.p_r = libvlc_renderer_item_retain(item_ref);
 
     return jitem;
 }

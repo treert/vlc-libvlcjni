@@ -322,8 +322,8 @@ media_track_to_jobject(JNIEnv *env, libvlc_media_track_t *p_tracks)
                                 (jint)p_tracks->i_bitrate,
                                 jlanguage,
                                 jdescription,
-                                (jint)p_tracks->audio->i_channels,
-                                (jint)p_tracks->audio->i_rate);
+                                (jint)p_tracks->u.audio->i_channels,
+                                (jint)p_tracks->u.audio->i_rate);
             break;
         case libvlc_track_video:
             jobj = (*env)->CallStaticObjectMethod(env, fields.Media_clazz,
@@ -339,20 +339,20 @@ media_track_to_jobject(JNIEnv *env, libvlc_media_track_t *p_tracks)
                                 (jint)p_tracks->i_bitrate,
                                 jlanguage,
                                 jdescription,
-                                (jint)p_tracks->video->i_height,
-                                (jint)p_tracks->video->i_width,
-                                (jint)p_tracks->video->i_sar_num,
-                                (jint)p_tracks->video->i_sar_den,
-                                (jint)p_tracks->video->i_frame_rate_num,
-                                (jint)p_tracks->video->i_frame_rate_den,
-                                (jint)p_tracks->video->i_orientation,
-                                (jint)p_tracks->video->i_projection);
+                                (jint)p_tracks->u.video->i_height,
+                                (jint)p_tracks->u.video->i_width,
+                                (jint)p_tracks->u.video->i_sar_num,
+                                (jint)p_tracks->u.video->i_sar_den,
+                                (jint)p_tracks->u.video->i_frame_rate_num,
+                                (jint)p_tracks->u.video->i_frame_rate_den,
+                                (jint)p_tracks->u.video->i_orientation,
+                                (jint)p_tracks->u.video->i_projection);
             break;
         case libvlc_track_text: {
             jstring jencoding = NULL;
 
-            if (p_tracks->subtitle->psz_encoding)
-                jencoding = vlcNewStringUTF(env, p_tracks->subtitle->psz_encoding);
+            if (p_tracks->u.subtitle->psz_encoding)
+                jencoding = vlcNewStringUTF(env, p_tracks->u.subtitle->psz_encoding);
 
             jobj = (*env)->CallStaticObjectMethod(env, fields.Media_clazz,
                                 fields.Media_createSubtitleTrackFromNative,
