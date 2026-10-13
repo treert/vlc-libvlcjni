@@ -23,25 +23,14 @@ package org.videolan.libvlc;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.videolan.libvlc.interfaces.AbstractVLCEvent;
 import org.videolan.libvlc.interfaces.ILibVLC;
 import org.videolan.libvlc.interfaces.IMedia;
 
 import java.util.ArrayList;
 
 @SuppressWarnings("unused, JniMissingFunction")
-public class MediaDiscoverer extends VLCObject<MediaDiscoverer.Event> {
+public class MediaDiscoverer extends VLCObject {
     private final static String TAG = "LibVLC/MediaDiscoverer";
-
-    public static class Event extends AbstractVLCEvent {
-
-        public static final int Started = 0x500;
-        public static final int Ended   = 0x501;
-
-        protected Event(int type) {
-            super(type);
-        }
-    }
 
     /**
      * MediaDiscoverer listener. All callbacks are called from the main thread.
@@ -106,8 +95,6 @@ public class MediaDiscoverer extends VLCObject<MediaDiscoverer.Event> {
         return new Description(name, longName, category);
     }
 
-    public interface EventListener extends AbstractVLCEvent.Listener<MediaDiscoverer.Event> {}
-
     private final Listener mListener;
 
     /* Discovered medias, guarded by itself */
@@ -155,20 +142,6 @@ public class MediaDiscoverer extends VLCObject<MediaDiscoverer.Event> {
         if (isReleased())
             throw new IllegalStateException("MediaDiscoverer is released");
         nativeStop();
-    }
-
-    public void setEventListener(EventListener listener) {
-        super.setEventListener(listener);
-    }
-
-    @Override
-    protected Event onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
-        switch (eventType) {
-            case Event.Started:
-            case Event.Ended:
-                return new Event(eventType);
-        }
-        return null;
     }
 
     @Override

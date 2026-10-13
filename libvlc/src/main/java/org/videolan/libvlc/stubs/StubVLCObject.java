@@ -1,9 +1,8 @@
 package org.videolan.libvlc.stubs;
 
-import org.videolan.libvlc.interfaces.AbstractVLCEvent;
 import org.videolan.libvlc.interfaces.IVLCObject;
 
-public class StubVLCObject<T extends AbstractVLCEvent> implements IVLCObject<T> {
+public class StubVLCObject implements IVLCObject {
     @Override
     public boolean retain() {
         return false;

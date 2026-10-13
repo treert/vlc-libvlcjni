@@ -23,14 +23,13 @@ package org.videolan.libvlc;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.videolan.libvlc.interfaces.AbstractVLCEvent;
 import org.videolan.libvlc.interfaces.ILibVLC;
 import org.videolan.libvlc.interfaces.IMedia;
 
 import java.util.ArrayList;
 
 @SuppressWarnings("JniMissingFunction")
-public class Parser extends VLCObject<AbstractVLCEvent> {
+public class Parser extends VLCObject {
     /**
      * see libvlc_media_parse_flag_t
      */
@@ -398,11 +397,6 @@ public class Parser extends VLCObject<AbstractVLCEvent> {
         synchronized (mLock) {
             return mClosed ? 0 : nativeCancelAll();
         }
-    }
-
-    @Override
-    protected AbstractVLCEvent onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
-        return null;
     }
 
     @Override

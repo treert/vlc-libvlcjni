@@ -45,7 +45,6 @@ FIELD(FileDescriptor, descriptor, "I")
 FIELD(VLCObject, mInstance, "J")
 METHOD(VLCObject, retain, GetMethodID, "()Z")
 METHOD(VLCObject, release, GetMethodID, "()V")
-METHOD(VLCObject, dispatchEventFromNative, GetMethodID, "(IJJFLjava/lang/String;)V")
 
 CTOR(Media, ctorFromInstance, "(J)V")
 METHOD(Media, createAudioTrackFromNative, GetStaticMethodID,

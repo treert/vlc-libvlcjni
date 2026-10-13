@@ -35,9 +35,7 @@
 #include "log.h"
 
 typedef struct vlcjni_object vlcjni_object;
-typedef struct vlcjni_object_owner vlcjni_object_owner;
 typedef struct vlcjni_object_sys vlcjni_object_sys;
-typedef struct java_event java_event;
 
 struct vlcjni_object
 {
@@ -54,28 +52,11 @@ struct vlcjni_object
         libvlc_renderer_item_t *p_r;
         libvlc_parser_t *p_parser;
     } u;
-    /* Used by vlcobject */
-    vlcjni_object_owner *p_owner;
     /* Weak reference to the Java VLCObject */
     jweak weak_thiz;
     /* Used by media, medialist, mediadiscoverer... */
     vlcjni_object_sys *p_sys;
 };
-
-struct java_event
-{
-    jint type;
-    jlong arg1;
-    jlong arg2;
-    jfloat argf1;
-    const char* argc1;
-};
-
-/* event manager callback dispatched to native struct implementing a
- * vlcjni_object. If the callback returns true, the event is dispatched to Java
- * */
-typedef bool (*event_cb)(vlcjni_object *p_obj, const libvlc_event_t *p_ev,
-                         java_event *p_java_event);
 
 
 vlcjni_object *VLCJniObject_getInstance(JNIEnv *env, jobject thiz);
@@ -87,10 +68,6 @@ vlcjni_object *VLCJniObject_newFromLibVlc(JNIEnv *env, jobject thiz,
                                           libvlc_instance_t *p_libvlc);
 
 void VLCJniObject_release(JNIEnv *env, jobject thiz, vlcjni_object *p_obj);
-
-void VLCJniObject_attachEvents(vlcjni_object *p_obj, event_cb pf_event_cb,
-                               libvlc_event_manager_t *p_event_manager,
-                               const int *p_events);
 
 /* Get the registered Java Media of a libvlc media, retained, or a new one */
 jobject

@@ -6,7 +6,7 @@ import org.videolan.libvlc.interfaces.IMedia;
 
 import java.io.FileDescriptor;
 
-public class StubMedia extends StubVLCObject<IMedia.Event> implements IMedia {
+public class StubMedia extends StubVLCObject implements IMedia {
     private Uri mUri;
 
     private int mType = Type.Unknown;
@@ -73,11 +73,6 @@ public class StubMedia extends StubVLCObject<IMedia.Event> implements IMedia {
 
     @Override
     public void setHWDecoderEnabled(boolean enabled, boolean force) {
-
-    }
-
-    @Override
-    public void setEventListener(EventListener listener) {
 
     }
 

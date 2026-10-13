@@ -24,37 +24,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
-import org.videolan.libvlc.interfaces.AbstractVLCEvent;
 import org.videolan.libvlc.interfaces.ILibVLC;
 
-public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
+public class RendererDiscoverer extends VLCObject {
     private final static String TAG = "LibVLC/RendererDiscoverer";
-
-    public static class Event extends AbstractVLCEvent {
-
-        public static final int ItemAdded   = 0x502;
-        public static final int ItemDeleted = 0x503;
-
-        private final RendererItem item;
-
-        protected Event(int type, long nativeHolder, RendererItem item) {
-            super(type, nativeHolder);
-            this.item = item;
-            item.retain();
-        }
-
-        public RendererItem getItem() {
-            return item;
-        }
-
-        @Override
-        public void release() {
-            item.release();
-            super.release();
-        }
-    }
 
     /**
      * RendererDiscoverer listener. All callbacks are called from the main
@@ -99,8 +73,6 @@ public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
         return new RendererItem(name, type, iconUrl, flags, ref);
     }
 
-    public interface EventListener extends AbstractVLCEvent.Listener<RendererDiscoverer.Event> {}
-
     /**
      * Create a RendererDiscoverer.
      *
@@ -136,10 +108,6 @@ public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
         release();
     }
 
-    public void setEventListener(EventListener listener) {
-        super.setEventListener(listener);
-    }
-
     public static Description[] list(ILibVLC ILibVlc) {
         return nativeList(ILibVlc);
     }
@@ -151,11 +119,6 @@ public class RendererDiscoverer extends VLCObject<RendererDiscoverer.Event> {
             this.name = name;
             this.longName = longName;
         }
-    }
-
-    @Override
-    protected Event onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
-        return null;
     }
 
     @Override

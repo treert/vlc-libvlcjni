@@ -39,7 +39,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
-import org.videolan.libvlc.interfaces.AbstractVLCEvent;
 import org.videolan.libvlc.interfaces.ILibVLC;
 import org.videolan.libvlc.interfaces.IMedia;
 import org.videolan.libvlc.interfaces.IVLCVout;
@@ -52,7 +51,7 @@ import java.io.File;
 import java.util.ArrayList;
 
 @SuppressWarnings("unused, JniMissingFunction")
-public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
+public class MediaPlayer extends VLCObject {
 
     /**
      * Useful when we want to resize the VideoLayout and avoid using the
@@ -73,98 +72,6 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
         public static final int Error = 6;
         public static final int MAX = 7;
     }
-
-    public static class Event extends AbstractVLCEvent {
-        public static final int MediaChanged        = 0x100;
-        //public static final int NothingSpecial      = 0x101;
-        public static final int Opening             = 0x102;
-        public static final int Buffering           = 0x103;
-        public static final int Playing             = 0x104;
-        public static final int Paused              = 0x105;
-        public static final int Stopped             = 0x106;
-        //public static final int Forward             = 0x107;
-        //public static final int Backward            = 0x108;
-        public static final int EndReached          = 0x109;
-        public static final int EncounteredError   = 0x10a;
-        public static final int TimeChanged         = 0x10b;
-        public static final int PositionChanged     = 0x10c;
-        public static final int SeekableChanged     = 0x10d;
-        public static final int PausableChanged     = 0x10e;
-        //public static final int TitleChanged        = 0x10f;
-        //public static final int SnapshotTaken       = 0x110;
-        public static final int LengthChanged       = 0x111;
-        public static final int Vout                = 0x112;
-        //public static final int ScrambledChanged    = 0x113;
-        public static final int ESAdded             = 0x114;
-        public static final int ESDeleted           = 0x115;
-        public static final int ESSelected          = 0x116;
-//        public static final int Corked              = 0x117;
-//        public static final int Uncorked            = 0x118;
-//        public static final int Muted               = 0x119;
-//        public static final int Unmuted             = 0x11a;
-//        public static final int AudioVolume         = 0x11b;
-//        public static final int AudioDevice         = 0x11c;
-//        public static final int ChapterChanged      = 0x11d;
-        public static final int RecordChanged       = 0x11e;
-
-        protected Event(int type) {
-            super(type);
-        }
-        protected Event(int type, long arg1) {
-            super(type, arg1);
-        }
-
-        protected Event(int type, long arg1, long arg2) {
-            super(type, arg1, arg2);
-        }
-
-        protected Event(int type, float argf) {
-            super(type, argf);
-        }
-
-        protected Event(int type, long arg1, @Nullable String args1) {
-            super(type, arg1, args1);
-        }
-
-        public long getTimeChanged() {
-            return arg1;
-        }
-
-        public long getLengthChanged() {
-            return arg1;
-        }
-
-        public float getPositionChanged() {
-            return argf1;
-        }
-        public int getVoutCount() {
-            return (int) arg1;
-        }
-        public int getEsChangedType() {
-            return (int) arg1;
-        }
-        public int getEsChangedID() {
-            return (int) arg2;
-        }
-        public boolean getPausable() {
-            return arg1 != 0;
-        }
-        public boolean getSeekable() {
-            return arg1 != 0;
-        }
-        public float getBuffering() {
-            return argf1;
-        }
-        public boolean getRecording() {
-            return arg1 != 0;
-        }
-        @Nullable
-        public String getRecordPath() {
-            return args1;
-        }
-    }
-
-    public interface EventListener extends AbstractVLCEvent.Listener<MediaPlayer.Event> {}
 
     /**
      * see libvlc_capability_t
@@ -1678,15 +1585,6 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     public native int nextChapter();
     public native void setChapter(int chapter);
     public native void navigate(int navigate);
-
-    public synchronized void setEventListener(EventListener listener) {
-        super.setEventListener(listener);
-    }
-
-    @Override
-    protected Event onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
-        return null;
-    }
 
     /**
      * Display the next video frame, see {@link Listener#onNextFrameStatus}

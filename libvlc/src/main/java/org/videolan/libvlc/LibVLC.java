@@ -23,24 +23,15 @@ package org.videolan.libvlc;
 import android.content.Context;
 import android.util.Log;
 
-import androidx.annotation.Nullable;
-
-import org.videolan.libvlc.interfaces.AbstractVLCEvent;
 import org.videolan.libvlc.interfaces.ILibVLC;
 
 import java.util.List;
 
 @SuppressWarnings("unused, JniMissingFunction")
-public class LibVLC extends VLCObject<ILibVLC.Event> implements ILibVLC {
+public class LibVLC extends VLCObject implements ILibVLC {
     private static final String TAG = "VLC/LibVLC";
 
     final Context mAppContext;
-
-    public static class Event extends AbstractVLCEvent {
-        protected Event(int type) {
-            super(type);
-        }
-    }
 
     /**
      * Create a LibVLC withs options
@@ -89,11 +80,6 @@ public class LibVLC extends VLCObject<ILibVLC.Event> implements ILibVLC {
      * @return the libVLC changeset string
      */
     public static native String changeset();
-
-    @Override
-    protected ILibVLC.Event onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
-        return null;
-    }
 
     @Override
     public Context getAppContext() {

@@ -32,7 +32,7 @@ import org.videolan.libvlc.util.VLCUtil;
 import java.io.FileDescriptor;
 
 @SuppressWarnings("unused, JniMissingFunction")
-public class Media extends VLCObject<IMedia.Event> implements IMedia {
+public class Media extends VLCObject implements IMedia {
     private final static String TAG = "LibVLC/Media";
 
     @SuppressWarnings("unused") /* Used from JNI */
@@ -148,28 +148,6 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     private Media(long instance) {
         nativeNewFromInstance(instance);
         mUri = VLCUtil.UriFromMrl(nativeGetMrl());
-    }
-
-    public void setEventListener(EventListener listener) {
-        super.setEventListener(listener);
-    }
-
-    @Override
-    protected synchronized Event onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
-        switch (eventType) {
-        case Event.MetaChanged:
-            // either we update all metas (if first call) or we update a specific meta
-            int id = (int) arg1;
-            if (id >= 0 && id < Meta.MAX)
-                mNativeMetas[id] = null;
-            return new Event(eventType, arg1);
-        case Event.DurationChanged:
-            mDuration = -1;
-            break;
-        case Event.ParsedChanged:
-            return new Event(eventType, arg1);
-        }
-        return new Event(eventType);
     }
 
     /**

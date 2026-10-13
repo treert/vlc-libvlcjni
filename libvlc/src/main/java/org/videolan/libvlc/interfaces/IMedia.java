@@ -2,41 +2,7 @@ package org.videolan.libvlc.interfaces;
 
 import android.net.Uri;
 
-public interface IMedia extends IVLCObject<IMedia.Event> {
-    class Event extends AbstractVLCEvent {
-        public static final int MetaChanged = 0;
-        public static final int SubItemAdded = 1;
-        public static final int DurationChanged = 2;
-        public static final int ParsedChanged = 3;
-        //public static final int Freed                      = 4;
-        //public static final int StateChanged = 5;
-        public static final int SubItemTreeAdded = 6;
-
-        public Event(int type) {
-            super(type);
-        }
-
-        public Event(int type, long arg1) {
-            super(type, arg1);
-        }
-
-        public int getMetaId() {
-            return (int) arg1;
-        }
-
-        /**
-         * Get the ParsedStatus in case of {@link Event#ParsedChanged} event
-         *
-         * @return {@link ParsedStatus}
-         */
-        public int getParsedStatus() {
-            return (int) arg1;
-        }
-    }
-
-    interface EventListener extends AbstractVLCEvent.Listener<Event> {
-    }
-
+public interface IMedia extends IVLCObject {
     /**
      * libvlc_media_type_t
      */
@@ -318,8 +284,6 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
     String getMeta(int id, boolean force);
 
     void setHWDecoderEnabled(boolean enabled, boolean force);
-
-    void setEventListener(EventListener listener);
 
     void addOption(String option);
 

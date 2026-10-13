@@ -1,11 +1,7 @@
 package org.videolan.libvlc;
 
-import androidx.annotation.Nullable;
-
-import org.videolan.libvlc.interfaces.AbstractVLCEvent;
-
 @SuppressWarnings("unused, JniMissingFunction")
-public class RendererItem extends VLCObject<RendererItem.Event> {
+public class RendererItem extends VLCObject {
 
     /** The renderer can render audio */
     public static final int LIBVLC_RENDERER_CAN_AUDIO = 0x0001;
@@ -35,19 +31,8 @@ public class RendererItem extends VLCObject<RendererItem.Event> {
     }
 
     @Override
-    protected Event onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
-        return new Event(eventType);
-    }
-
-    @Override
     protected void onReleaseNative() {
         nativeReleaseItem();
-    }
-
-    public static class Event extends AbstractVLCEvent {
-        protected Event(int type) {
-            super(type);
-        }
     }
 
     private native void nativeReleaseItem();
