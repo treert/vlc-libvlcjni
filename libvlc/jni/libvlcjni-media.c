@@ -196,6 +196,20 @@ Java_org_videolan_libvlc_Media_nativeNewFromFd(JNIEnv *env, jobject thiz,
     Media_nativeNewCommon(env, thiz, p_obj);
 }
 
+void
+Java_org_videolan_libvlc_Media_nativeNewFromInstance(JNIEnv *env, jobject thiz,
+                                                     jobject libVlc,
+                                                     jlong instance)
+{
+    vlcjni_object *p_obj = VLCJniObject_newFromJavaLibVlc(env, thiz, libVlc);
+    if (!p_obj)
+        return;
+
+    p_obj->u.p_m = libvlc_media_retain((libvlc_media_t *)(intptr_t) instance);
+
+    Media_nativeNewCommon(env, thiz, p_obj);
+}
+
 /* MediaList must be locked */
 void
 Java_org_videolan_libvlc_Media_nativeNewFromMediaList(JNIEnv *env, jobject thiz,

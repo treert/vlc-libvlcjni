@@ -148,6 +148,18 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     }
 
     /**
+     * Create a Media from a native libvlc_media_t
+     *
+     * @param ILibVLC a valid LibVLC
+     * @param instance a valid libvlc_media_t
+     */
+    Media(ILibVLC ILibVLC, long instance) {
+        super(ILibVLC);
+        nativeNewFromInstance(ILibVLC, instance);
+        mUri = VLCUtil.UriFromMrl(nativeGetMrl());
+    }
+
+    /**
      *
      * @param ml Should not be released and locked
      * @param index index of the Media from the MediaList
@@ -510,6 +522,7 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     private native void nativeNewFromLocation(ILibVLC ILibVLC, String location);
     private native void nativeNewFromFd(ILibVLC ILibVLC, FileDescriptor fd);
     private native void nativeNewFromMediaList(IMediaList ml, int index);
+    private native void nativeNewFromInstance(ILibVLC ILibVLC, long instance);
     private native void nativeRelease();
     private native boolean nativeParseAsync(int flags, int timeout);
     private native boolean nativeParse(int flags);
