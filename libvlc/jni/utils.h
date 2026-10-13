@@ -33,10 +33,12 @@ struct fields {
 #define CLAZZ(name, fullname) jclass name##_clazz;
 #define FIELD(clazz, name, args) jfieldID clazz##_##name;
 #define METHOD(clazz, name, get_type, args) jmethodID clazz##_##name;
+#define CTOR(clazz, name, args) jmethodID clazz##_##name;
 #include "jni_bindings.h"
 #undef CLAZZ
 #undef FIELD
 #undef METHOD
+#undef CTOR
 };
 
 static inline jstring vlcNewStringUTF(JNIEnv* env, const char* psz_string)

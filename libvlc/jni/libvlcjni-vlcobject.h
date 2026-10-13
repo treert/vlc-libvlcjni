@@ -53,6 +53,7 @@ struct vlcjni_object
         libvlc_media_player_t *p_mp;
         libvlc_renderer_discoverer_t *p_rd;
         libvlc_renderer_item_t *p_r;
+        libvlc_parser_t *p_parser;
     } u;
     /* Used by vlcobject */
     vlcjni_object_owner *p_owner;
@@ -97,6 +98,12 @@ media_track_to_jobject(JNIEnv *env, libvlc_media_track_t *track);
 
 jobject
 tracklist_to_jobjectArray(JNIEnv *env, libvlc_media_tracklist_t *tracklist);
+
+jobject
+picture_to_jobject(JNIEnv *env, const libvlc_picture_t *p_pic);
+
+jobjectArray
+picture_list_to_jobjectArray(JNIEnv *env, const libvlc_picture_list_t *p_list);
 
 enum vlcjni_exception
 {

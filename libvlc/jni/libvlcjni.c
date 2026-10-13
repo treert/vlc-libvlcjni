@@ -145,10 +145,13 @@ jint JNI_OnLoad(JavaVM *vm, void *reserved)
     GET_ID(GetFieldID, fields.clazz##_##name, fields.clazz##_clazz, #name, args);
 #define METHOD(clazz, name, get_type, args) \
     GET_ID(get_type, fields.clazz##_##name, fields.clazz##_clazz, #name, args);
+#define CTOR(clazz, name, args) \
+    GET_ID(GetMethodID, fields.clazz##_##name, fields.clazz##_clazz, "<init>", args);
 #include "jni_bindings.h"
 #undef CLAZZ
 #undef FIELD
 #undef METHOD
+#undef CTOR
 
 #undef GET_CLASS
 #undef GET_ID
@@ -168,10 +171,12 @@ void JNI_OnUnload(JavaVM* vm, void* reserved)
     (*env)->DeleteGlobalRef(env, fields.name##_clazz);
 #define FIELD(clazz, name, args)
 #define METHOD(clazz, name, get_type, args)
+#define CTOR(clazz, name, args)
 #include "jni_bindings.h"
 #undef CLAZZ
 #undef FIELD
 #undef METHOD
+#undef CTOR
 
     pthread_key_delete(jni_env_key);
 

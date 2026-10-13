@@ -37,6 +37,8 @@ CLAZZ(MediaDiscoverer_Description, "org/videolan/libvlc/MediaDiscoverer$Descript
 CLAZZ(RendererDiscoverer, "org/videolan/libvlc/RendererDiscoverer")
 CLAZZ(RendererDiscoverer_Description, "org/videolan/libvlc/RendererDiscoverer$Description")
 CLAZZ(Dialog, "org/videolan/libvlc/Dialog")
+CLAZZ(Parser_Task, "org/videolan/libvlc/Parser$Task")
+CLAZZ(Picture, "org/videolan/libvlc/Picture")
 
 FIELD(FileDescriptor, descriptor, "I")
 
@@ -100,3 +102,11 @@ METHOD(Dialog, cancelFromNative, GetStaticMethodID,
     "(Lorg/videolan/libvlc/Dialog;)V")
 METHOD(Dialog, updateProgressFromNative, GetStaticMethodID,
     "(Lorg/videolan/libvlc/Dialog;FLjava/lang/String;)V")
+
+METHOD(Parser_Task, onParsedFromNative, GetMethodID, "(I)V")
+METHOD(Parser_Task, onAttachmentsAddedFromNative, GetMethodID,
+    "([Lorg/videolan/libvlc/Picture;)V")
+METHOD(Parser_Task, onThumbnailEndedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/Picture;)V")
+
+CTOR(Picture, ctor, "(IIIIJ[B)V")
