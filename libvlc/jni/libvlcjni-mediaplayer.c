@@ -413,16 +413,16 @@ Java_org_videolan_libvlc_MediaPlayer_getTime(JNIEnv *env, jobject thiz)
     return libvlc_media_player_get_time(p_obj->u.p_mp);
 }
 
-void
+jint
 Java_org_videolan_libvlc_MediaPlayer_nativeSetTime(JNIEnv *env, jobject thiz,
                                                    jlong time, jboolean fast)
 {
     vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
 
     if (!p_obj)
-        return;
+        return -1;
 
-    libvlc_media_player_set_time(p_obj->u.p_mp, time, fast);
+    return libvlc_media_player_set_time(p_obj->u.p_mp, time, fast);
 }
 
 jfloat

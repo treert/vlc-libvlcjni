@@ -185,12 +185,12 @@ public class MediaPlayer
 
     // This is of course, less precise than VLC
     public int getCurrentPosition() {
-        return (int)mMediaPlayer.getTime();
+        return (int)(mMediaPlayer.getTime() / 1000);
     }
 
     // This is of course, less precise than VLC
     public int getDuration() {
-        return (int)mMediaPlayer.getLength();
+        return (int)(mMediaPlayer.getLength() / 1000);
     }
 
     public void setNextMediaPlayer(MediaPlayer next) {

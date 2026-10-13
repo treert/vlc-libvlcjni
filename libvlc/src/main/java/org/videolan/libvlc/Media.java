@@ -193,7 +193,7 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     }
 
     /**
-     * Get the duration of the media.
+     * Get the duration of the media (in us), or -1 if unknown.
      */
     public long getDuration() {
         synchronized (this) {

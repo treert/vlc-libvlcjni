@@ -188,7 +188,7 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
             public static final int INTERACTIVE = 0x02;
         };
         /**
-         * duration in milliseconds
+         * duration in microseconds
          */
         public final long duration;
 
@@ -224,12 +224,12 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
 
     public static class Chapter {
         /**
-         * time-offset of the chapter in milliseconds
+         * time-offset of the chapter in microseconds
          */
         public final long timeOffset;
 
         /**
-         * duration of the chapter in milliseconds
+         * duration of the chapter in microseconds
          */
         public final long duration;
 
@@ -1296,22 +1296,22 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     public native int setVolume(int volume);
 
     /**
-     * Gets the current movie time (in ms).
-     * @return the movie time (in ms), or -1 if there is no media.
+     * Gets the current movie time (in us).
+     * @return the movie time (in us), or -1 if there is no media.
      */
     public native long getTime();
 
     /**
-     * Sets the movie time (in ms), if any media is being played.
-     * @param time: Time in ms.
+     * Sets the movie time (in us), if any media is being played.
+     * @param time: Time in us.
      * @param fast: Prefer fast seeking or precise seeking
-     * @return the movie time (in ms), or -1 if there is no media.
+     * @return 0 on success, -1 on error
      */
-    public long setTime(long time, boolean fast) {
+    public int setTime(long time, boolean fast) {
         return nativeSetTime(time, fast);
     }
 
-    public long setTime(long time) {
+    public int setTime(long time) {
         return nativeSetTime(time, false);
     }
 
@@ -1367,8 +1367,8 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     };
 
     /**
-     * Gets current movie's length in ms.
-     * @return the movie length (in ms), or -1 if there is no media.
+     * Gets current movie's length in us.
+     * @return the movie length (in us), or -1 if there is no media.
      */
     public native long getLength();
 
@@ -1452,7 +1452,7 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     }
 
     /* JNI */
-    public native long nativeSetTime(long time, boolean fast);
+    public native int nativeSetTime(long time, boolean fast);
     public native void nativeSetPosition(float pos, boolean fast);
     private native void nativeNewFromLibVlc(ILibVLC ILibVLC, AWindow window);
     private native void nativeNewFromMedia(IMedia media, AWindow window);
