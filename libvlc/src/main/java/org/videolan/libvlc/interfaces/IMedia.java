@@ -82,28 +82,6 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
     }
 
     /**
-     * see libvlc_media_parse_flag_t
-     */
-    class Parse {
-        public static final int ParseLocal = 0x01;
-        public static final int ParseNetwork = 0x02;
-        public static final int ParseForced = 0x04;
-        public static final int FetchLocal = 0x08;
-        public static final int FetchNetwork = 0x10;
-        public static final int DoInteract = 0x20;
-    }
-
-    /*
-     * see libvlc_media_parsed_status_t
-     */
-    class ParsedStatus {
-        public static final int Skipped = 1;
-        public static final int Failed = 2;
-        public static final int Timeout = 3;
-        public static final int Done = 4;
-    }
-
-    /**
      * see libvlc_media_track_t
      */
     abstract class Track {
@@ -328,16 +306,6 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
     long getDuration();
 
     IMediaList subItems();
-
-    boolean parse(int flags);
-
-    boolean parse();
-
-    boolean parseAsync(int flags, int timeout);
-
-    boolean parseAsync(int flags);
-
-    boolean parseAsync();
 
     int getType();
 

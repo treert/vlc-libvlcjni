@@ -26,94 +26,17 @@
 
 #define META_MAX 25
 
-struct vlcjni_object_sys
-{
-    pthread_mutex_t lock;
-    pthread_cond_t  wait;
-    bool b_parsing_sync;
-    bool b_parsing_async;
-};
-static const libvlc_event_type_t m_events[] = {
-    libvlc_MediaMetaChanged,
-    libvlc_MediaSubItemAdded,
-    //libvlc_MediaFreed,
-    libvlc_MediaDurationChanged,
-    libvlc_MediaParsedChanged,
-    libvlc_MediaSubItemTreeAdded,
-    -1,
-};
-
-static bool
-Media_event_cb(vlcjni_object *p_obj, const libvlc_event_t *p_ev,
-               java_event *p_java_event)
-{
-    vlcjni_object_sys *p_sys = p_obj->p_sys;
-    bool b_dispatch = true;
-
-    pthread_mutex_lock(&p_sys->lock);
-
-    if (p_ev->type == libvlc_MediaParsedChanged)
-    {
-        /* no need to send libvlc_MediaParsedChanged when parsing is synchronous */
-        if (p_sys->b_parsing_sync)
-            b_dispatch = false;
-
-        p_sys->b_parsing_sync = false;
-        p_sys->b_parsing_async = false;
-        pthread_cond_signal(&p_sys->wait);
-    }
-
-    /* bypass all others events while parsing, since we'll fetch alls info when
-     * parsing is done */
-    if (p_sys->b_parsing_sync || p_sys->b_parsing_async)
-        b_dispatch = false;
-    pthread_mutex_unlock(&p_sys->lock);
-
-    if (!b_dispatch)
-        return false;
-
-    switch (p_ev->type)
-    {
-        case libvlc_MediaMetaChanged:
-
-            /* XXX: libvlc_meta_ArtworkURL is sent too many time before, during
-             * and after parsing, don't send event since it will be fetched
-             * when parsing is done. */
-            if (p_ev->u.media_meta_changed.meta_type == libvlc_meta_ArtworkURL)
-                return false;
-            p_java_event->arg1 = p_ev->u.media_meta_changed.meta_type;
-            break;
-        case libvlc_MediaDurationChanged:
-            p_java_event->arg1 = p_ev->u.media_duration_changed.new_duration;
-            break;
-        case libvlc_MediaParsedChanged:
-            p_java_event->arg1 = p_ev->u.media_parsed_changed.new_status;
-    }
-    p_java_event->type = p_ev->type;
-    return true;
-}
-
 static int
 Media_nativeNewCommon(JNIEnv *env, jobject thiz, vlcjni_object *p_obj)
 {
-    p_obj->p_sys = calloc(1, sizeof(vlcjni_object_sys));
-
-    if (!p_obj->u.p_m || !p_obj->p_sys)
+    if (!p_obj->u.p_m)
     {
-        free(p_obj->p_sys);
         VLCJniObject_release(env, thiz, p_obj);
-        throw_Exception(env,
-                        !p_obj->u.p_m ? VLCJNI_EX_ILLEGAL_STATE : VLCJNI_EX_OUT_OF_MEMORY,
+        throw_Exception(env, VLCJNI_EX_ILLEGAL_STATE,
                         "can't create Media instance");
         return -1;
     }
 
-    pthread_mutex_init(&p_obj->p_sys->lock, NULL);
-    pthread_cond_init(&p_obj->p_sys->wait, NULL);
-
-    VLCJniObject_attachEvents(p_obj, Media_event_cb,
-                              libvlc_media_event_manager(p_obj->u.p_m),
-                              m_events);
     return 0;
 }
 
@@ -234,18 +157,11 @@ void
 Java_org_videolan_libvlc_Media_nativeRelease(JNIEnv *env, jobject thiz)
 {
     vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
-    vlcjni_object_sys *p_sys;
 
     if (!p_obj)
         return;
 
-    p_sys = p_obj->p_sys;
-
     libvlc_media_release(p_obj->u.p_m);
-
-    pthread_mutex_destroy(&p_obj->p_sys->lock);
-    pthread_cond_destroy(&p_obj->p_sys->wait);
-    free(p_obj->p_sys);
 
     VLCJniObject_release(env, thiz, p_obj);
 }
@@ -463,42 +379,14 @@ Java_org_videolan_libvlc_Media_nativeGetTracks(JNIEnv *env, jobject thiz, jint t
 }
 
 jboolean
-Java_org_videolan_libvlc_Media_nativeParseAsync(JNIEnv *env, jobject thiz,
-                                                jint flags, jint timeout)
+Java_org_videolan_libvlc_Media_nativeIsParsed(JNIEnv *env, jobject thiz)
 {
     vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
 
     if (!p_obj)
         return false;
 
-    pthread_mutex_lock(&p_obj->p_sys->lock);
-    p_obj->p_sys->b_parsing_async = true;
-    pthread_mutex_unlock(&p_obj->p_sys->lock);
-
-    return libvlc_media_parse_request(p_obj->p_libvlc, p_obj->u.p_m, flags, timeout) == 0 ? true : false;
-}
-
-jboolean
-Java_org_videolan_libvlc_Media_nativeParse(JNIEnv *env, jobject thiz, jint flags)
-{
-    vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
-
-    if (!p_obj)
-        return false;
-
-    pthread_mutex_lock(&p_obj->p_sys->lock);
-    p_obj->p_sys->b_parsing_sync = true;
-    pthread_mutex_unlock(&p_obj->p_sys->lock);
-
-    if (libvlc_media_parse_request(p_obj->p_libvlc, p_obj->u.p_m, flags, -1) != 0)
-        return false;
-
-    pthread_mutex_lock(&p_obj->p_sys->lock);
-    while (p_obj->p_sys->b_parsing_sync)
-        pthread_cond_wait(&p_obj->p_sys->wait, &p_obj->p_sys->lock);
-    pthread_mutex_unlock(&p_obj->p_sys->lock);
-
-    return true;
+    return libvlc_media_is_parsed(p_obj->u.p_m);
 }
 
 jlong

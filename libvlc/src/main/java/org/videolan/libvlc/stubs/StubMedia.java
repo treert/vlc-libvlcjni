@@ -38,31 +38,6 @@ public class StubMedia extends StubVLCObject<IMedia.Event> implements IMedia {
     }
 
     @Override
-    public boolean parse(int flags) {
-        return false;
-    }
-
-    @Override
-    public boolean parse() {
-        return false;
-    }
-
-    @Override
-    public boolean parseAsync(int flags, int timeout) {
-        return false;
-    }
-
-    @Override
-    public boolean parseAsync(int flags) {
-        return false;
-    }
-
-    @Override
-    public boolean parseAsync() {
-        return false;
-    }
-
-    @Override
     public int getType() {
         return mType;
     }

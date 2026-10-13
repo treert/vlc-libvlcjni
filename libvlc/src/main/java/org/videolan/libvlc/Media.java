@@ -97,13 +97,8 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
                          lostAbuffers);
     }
 
-    private static final int PARSE_STATUS_INIT = 0x00;
-    private static final int PARSE_STATUS_PARSING = 0x01;
-    private static final int PARSE_STATUS_PARSED = 0x02;
-
     private Uri mUri = null;
     private MediaList mSubItems = null;
-    private int mParseStatus = PARSE_STATUS_INIT;
     private final String mNativeMetas[] = new String[Meta.MAX];
     private long mDuration = -1;
     private int mType = -1;
@@ -191,7 +186,6 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
             mDuration = -1;
             break;
         case Event.ParsedChanged:
-            postParse();
             return new Event(eventType, arg1);
         }
         return new Event(eventType);
@@ -241,87 +235,15 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
         }
     }
 
-    private synchronized void postParse() {
-        // fetch if parsed and not fetched
-        if ((mParseStatus & PARSE_STATUS_PARSED) != 0)
-            return;
-        mParseStatus &= ~PARSE_STATUS_PARSING;
-        mParseStatus |= PARSE_STATUS_PARSED;
-        mDuration = -1;
-        mType = -1;
-    }
-
     /**
-     * Parse the media synchronously with a flag. This Media should be alive (not released).
-     *
-     * @param flags see {@link Parse}
-     * @return true in case of success, false otherwise.
+     * Returns true if the media is parsed
      */
-    public boolean parse(int flags) {
-        boolean parse = false;
+    public boolean isParsed() {
         synchronized (this) {
-            if ((mParseStatus & (PARSE_STATUS_PARSED | PARSE_STATUS_PARSING)) == 0) {
-                mParseStatus |= PARSE_STATUS_PARSING;
-                parse = true;
-            }
+            if (isReleased())
+                return false;
         }
-        if (parse && nativeParse(flags)) {
-            postParse();
-            return true;
-        } else
-            return false;
-    }
-
-    /**
-     * Parse the media and local art synchronously. This Media should be alive (not released).
-     *
-     * @return true in case of success, false otherwise.
-     */
-    public boolean parse() {
-        return parse(Parse.FetchLocal);
-    }
-
-    /**
-     * Parse the media asynchronously with a flag. This Media should be alive (not released).
-     *
-     * To track when this is over you can listen to {@link Event#ParsedChanged}
-     * event (only if this methods returned true).
-     *
-     * @param flags see {@link Parse}
-     * @param timeout maximum time allowed to preparse the media. If -1, the
-     * default "preparse-timeout" option will be used as a timeout. If 0, it will
-     * wait indefinitely. If > 0, the timeout will be used (in milliseconds).
-     * @return true in case of success, false otherwise.
-     */
-    public boolean parseAsync(int flags, int timeout) {
-        boolean parse = false;
-        synchronized (this) {
-            if ((mParseStatus & (PARSE_STATUS_PARSED | PARSE_STATUS_PARSING)) == 0) {
-                mParseStatus |= PARSE_STATUS_PARSING;
-                parse = true;
-            }
-        }
-        return parse && nativeParseAsync(flags, timeout);
-    }
-
-    public boolean parseAsync(int flags) {
-        return parseAsync(flags, -1);
-    }
-
-    /**
-     * Parse the media and local art asynchronously. This Media should be alive (not released).
-     *
-     * @see #parseAsync(int)
-     */
-    public boolean parseAsync() {
-        return parseAsync(Parse.FetchLocal);
-    }
-
-    /**
-     * Returns true if the media is parsed This Media should be alive (not released).
-     */
-    public synchronized boolean isParsed() {
-        return (mParseStatus & PARSE_STATUS_PARSED) != 0;
+        return nativeIsParsed();
     }
 
     /**
@@ -476,7 +398,7 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
      * A slave is an external input source that may contains an additional subtitle
      * track (like a .srt) or an additional audio track (like a .ac3).
      *
-     * This function must be called before the media is parsed (via {@link #parseAsync(int)}} or
+     * This function must be called before the media is parsed (via {@link Parser}) or
      * before the media is played (via {@link MediaPlayer#play()})
      */
     public void addSlave(Slave slave) {
@@ -524,8 +446,7 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     private native void nativeNewFromMediaList(IMediaList ml, int index);
     private native void nativeNewFromInstance(ILibVLC ILibVLC, long instance);
     private native void nativeRelease();
-    private native boolean nativeParseAsync(int flags, int timeout);
-    private native boolean nativeParse(int flags);
+    private native boolean nativeIsParsed();
     private native String nativeGetMrl();
     private native String nativeGetMeta(int id);
     private native Track[] nativeGetTracks(int type);
