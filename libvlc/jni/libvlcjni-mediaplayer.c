@@ -596,6 +596,38 @@ Java_org_videolan_libvlc_MediaPlayer_nativeSetMedia(JNIEnv *env,
     libvlc_media_player_set_media(p_obj->u.p_mp, p_m);
 }
 
+jboolean
+Java_org_videolan_libvlc_MediaPlayer_nativeHasMedia(JNIEnv *env, jobject thiz)
+{
+    vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
+
+    if (!p_obj)
+        return false;
+
+    libvlc_media_t *p_m = libvlc_media_player_get_media(p_obj->u.p_mp);
+    if (!p_m)
+        return false;
+    libvlc_media_release(p_m);
+    return true;
+}
+
+jobject
+Java_org_videolan_libvlc_MediaPlayer_nativeGetMedia(JNIEnv *env, jobject thiz)
+{
+    vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
+
+    if (!p_obj)
+        return NULL;
+
+    libvlc_media_t *p_m = libvlc_media_player_get_media(p_obj->u.p_mp);
+    if (!p_m)
+        return NULL;
+
+    jobject jmedia = media_to_jobject(env, p_m);
+    libvlc_media_release(p_m);
+    return jmedia;
+}
+
 jint
 Java_org_videolan_libvlc_MediaPlayer_nativeSetRenderer(JNIEnv *env,
                                                        jobject thiz,

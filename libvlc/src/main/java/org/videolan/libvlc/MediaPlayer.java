@@ -595,9 +595,6 @@ public class MediaPlayer extends VLCObject {
     }
     public static final int SURFACE_SCALES_COUNT = ScaleType.values().length;
 
-    /* Written with this object locked, read from native callbacks */
-    private volatile IMedia mMedia = null;
-    private RendererItem mRenderer = null;
     private boolean mPlaying = false;
     private boolean mPlayRequested = false;
     private boolean mListenAudioPlug = true;
@@ -823,9 +820,7 @@ public class MediaPlayer extends VLCObject {
         if (media == null || media.isReleased())
             throw new IllegalArgumentException("Media is null or released");
         mListener = listener != null ? listener : new Listener() {};
-        mMedia = media;
-        mMedia.retain();
-        nativeNewFromMedia(ILibVLC, mMedia, mWindow);
+        nativeNewFromMedia(ILibVLC, media, mWindow);
     }
 
     /**
@@ -903,17 +898,7 @@ public class MediaPlayer extends VLCObject {
                 throw new IllegalArgumentException("Media is released");
             media.setDefaultMediaPlayerOptions();
         }
-        final IMedia oldMedia;
-        /* Set before the native call that can report the media change */
-        synchronized (this) {
-            if (media != null)
-                media.retain();
-            oldMedia = mMedia;
-            mMedia = media;
-        }
         nativeSetMedia(media);
-        if (oldMedia != null)
-            oldMedia.release();
     }
 
     /**
@@ -921,9 +906,6 @@ public class MediaPlayer extends VLCObject {
      * @param item {@link RendererItem}. if null VLC play on default output
      */
     public int setRenderer(@Nullable RendererItem item) {
-        if (mRenderer != null) mRenderer.release();
-        if (item != null) item.retain();
-        mRenderer = item;
         return nativeSetRenderer(item);
     }
 
@@ -932,17 +914,18 @@ public class MediaPlayer extends VLCObject {
      * @return true if a media is set
      */
     public synchronized boolean hasMedia() {
-        return mMedia != null;
+        return !isReleased() && nativeHasMedia();
     }
 
     /**
      * Get the Media used by this MediaPlayer. This Media should be released with {@link #release()}.
+     *
+     * After {@link #setMedia}, the previous media is returned until
+     * {@link Listener#onMediaChanged} reports the switch.
      */
     @Nullable
     public synchronized IMedia getMedia() {
-        if (mMedia != null)
-            mMedia.retain();
-        return mMedia;
+        return isReleased() ? null : nativeGetMedia();
     }
 
     /**
@@ -1606,10 +1589,6 @@ public class MediaPlayer extends VLCObject {
            the player is stopped */
         nativeRelease();
 
-        if (mMedia != null)
-            mMedia.release();
-        if (mRenderer != null)
-            mRenderer.release();
         synchronized (mCallbackMedias) {
             for (IMedia media : mCallbackMedias)
                 media.release();
@@ -1831,6 +1810,8 @@ public class MediaPlayer extends VLCObject {
     private native void nativeNewFromMedia(ILibVLC ILibVLC, IMedia media, AWindow window);
     private native void nativeRelease();
     private native void nativeSetMedia(IMedia media);
+    private native boolean nativeHasMedia();
+    private native Media nativeGetMedia();
     private native void nativePlay();
     private native boolean nativeStopAsync();
     private native int nativeSetRenderer(RendererItem item);
