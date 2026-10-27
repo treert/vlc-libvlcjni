@@ -222,11 +222,11 @@ Java_org_videolan_libvlc_VLCObject_nativeDetachEvents(JNIEnv *env, jobject thiz)
     p_obj->p_owner->p_events = NULL;
 }
 
-long
+jlong
 Java_org_videolan_libvlc_VLCObject_getInstance(JNIEnv *env, jobject thiz)
 {
     vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
     if (!p_obj)
         return 0;
-    return (uintptr_t) (void *) p_obj->u.p_libvlc;
+    return (jlong)(intptr_t) p_obj->u.p_libvlc;
 }
