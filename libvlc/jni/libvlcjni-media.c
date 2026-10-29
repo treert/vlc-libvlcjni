@@ -41,7 +41,7 @@ Media_nativeNewCommon(JNIEnv *env, jobject thiz, vlcjni_object *p_obj)
 }
 
 static void
-Media_nativeNewFromCb(JNIEnv *env, jobject thiz, jobject libVlc, jstring jmrl,
+Media_nativeNewFromCb(JNIEnv *env, jobject thiz, jstring jmrl,
                       libvlc_media_t *(*pf)(const char *))
 {
     vlcjni_object *p_obj;
@@ -53,7 +53,7 @@ Media_nativeNewFromCb(JNIEnv *env, jobject thiz, jobject libVlc, jstring jmrl,
         return;
     }
 
-    p_obj = VLCJniObject_newFromJavaLibVlc(env, thiz, libVlc);
+    p_obj = VLCJniObject_newFromLibVlc(env, thiz, NULL);
     if (!p_obj)
     {
         (*env)->ReleaseStringUTFChars(env, jmrl, p_mrl);
@@ -69,18 +69,16 @@ Media_nativeNewFromCb(JNIEnv *env, jobject thiz, jobject libVlc, jstring jmrl,
 
 void
 Java_org_videolan_libvlc_Media_nativeNewFromPath(JNIEnv *env, jobject thiz,
-                                                 jobject libVlc, jstring jpath)
+                                                 jstring jpath)
 {
-    Media_nativeNewFromCb(env, thiz, libVlc, jpath, libvlc_media_new_path);
+    Media_nativeNewFromCb(env, thiz, jpath, libvlc_media_new_path);
 }
 
 void
 Java_org_videolan_libvlc_Media_nativeNewFromLocation(JNIEnv *env, jobject thiz,
-                                                     jobject libVlc,
                                                      jstring jlocation)
 {
-    Media_nativeNewFromCb(env, thiz, libVlc, jlocation,
-                          libvlc_media_new_location);
+    Media_nativeNewFromCb(env, thiz, jlocation, libvlc_media_new_location);
 }
 
 static int
@@ -103,14 +101,14 @@ FDObject_getInt(JNIEnv *env, jobject jfd)
 
 void
 Java_org_videolan_libvlc_Media_nativeNewFromFd(JNIEnv *env, jobject thiz,
-                                               jobject libVlc, jobject jfd)
+                                               jobject jfd)
 {
     vlcjni_object *p_obj;
     int fd = FDObject_getInt(env, jfd);
     if (fd == -1)
         return;
 
-    p_obj = VLCJniObject_newFromJavaLibVlc(env, thiz, libVlc);
+    p_obj = VLCJniObject_newFromLibVlc(env, thiz, NULL);
     if (!p_obj)
         return;
 
@@ -121,10 +119,9 @@ Java_org_videolan_libvlc_Media_nativeNewFromFd(JNIEnv *env, jobject thiz,
 
 void
 Java_org_videolan_libvlc_Media_nativeNewFromInstance(JNIEnv *env, jobject thiz,
-                                                     jobject libVlc,
                                                      jlong instance)
 {
-    vlcjni_object *p_obj = VLCJniObject_newFromJavaLibVlc(env, thiz, libVlc);
+    vlcjni_object *p_obj = VLCJniObject_newFromLibVlc(env, thiz, NULL);
     if (!p_obj)
         return;
 
@@ -359,8 +356,7 @@ Java_org_videolan_libvlc_Media_nativeGetTracks(JNIEnv *env, jobject thiz, jint t
 }
 
 jobjectArray
-Java_org_videolan_libvlc_Media_nativeGetSubItems(JNIEnv *env, jobject thiz,
-                                                 jobject libVlc)
+Java_org_videolan_libvlc_Media_nativeGetSubItems(JNIEnv *env, jobject thiz)
 {
     vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
 
@@ -393,7 +389,7 @@ Java_org_videolan_libvlc_Media_nativeGetSubItems(JNIEnv *env, jobject thiz,
     for (; array && i < count; ++i)
     {
         jobject jmedia = (*env)->NewObject(env, fields.Media_clazz,
-                                           fields.Media_ctorFromInstance, libVlc,
+                                           fields.Media_ctorFromInstance,
                                            (jlong)(intptr_t) pp_m[i]);
         if (!jmedia)
             break;

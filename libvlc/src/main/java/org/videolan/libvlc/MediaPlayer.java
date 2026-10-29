@@ -632,15 +632,16 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     /**
      * Create a MediaPlayer from a Media
      *
+     * @param ILibVLC a valid libVLC
      * @param media a valid Media object
      */
-    public MediaPlayer(@NonNull IMedia media) {
-        super(media);
+    public MediaPlayer(ILibVLC ILibVLC, @NonNull IMedia media) {
+        super(ILibVLC);
         if (media == null || media.isReleased())
             throw new IllegalArgumentException("Media is null or released");
         mMedia = media;
         mMedia.retain();
-        nativeNewFromMedia(mMedia, mWindow);
+        nativeNewFromMedia(ILibVLC, mMedia, mWindow);
     }
 
     /**
@@ -781,7 +782,7 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
      * @param path Path of the media file to play
      */
     public void play(@NonNull String path) {
-        final IMedia media = new Media(mILibVLC, path);
+        final IMedia media = new Media(path);
         play(media);
     }
 
@@ -790,7 +791,7 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
      * @param uri {@link Uri} of the media to play
      */
     public void play(@NonNull Uri uri) {
-        final IMedia media = new Media(mILibVLC, uri);
+        final IMedia media = new Media(uri);
         play(media);
     }
 
@@ -1469,7 +1470,7 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     public native int nativeSetTime(long time, boolean fast);
     public native void nativeSetPosition(float pos, boolean fast);
     private native void nativeNewFromLibVlc(ILibVLC ILibVLC, AWindow window);
-    private native void nativeNewFromMedia(IMedia media, AWindow window);
+    private native void nativeNewFromMedia(ILibVLC ILibVLC, IMedia media, AWindow window);
     private native void nativeRelease();
     private native void nativeSetMedia(IMedia media);
     private native void nativePlay();

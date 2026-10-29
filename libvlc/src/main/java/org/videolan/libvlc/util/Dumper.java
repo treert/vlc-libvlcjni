@@ -64,8 +64,8 @@ public class Dumper {
         options.add("-vv");
         mILibVLC = new LibVLC(null, options);
 
-        final IMedia media = new Media(mILibVLC, uri);
-        mMediaPlayer = new MediaPlayer(media);
+        final IMedia media = new Media(uri);
+        mMediaPlayer = new MediaPlayer(mILibVLC, media);
         mMediaPlayer.setEventListener(new MediaPlayer.EventListener() {
             @Override
             public void onEvent(MediaPlayer.Event event) {

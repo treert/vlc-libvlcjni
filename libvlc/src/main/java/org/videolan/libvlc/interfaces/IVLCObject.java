@@ -6,6 +6,4 @@ public interface IVLCObject<T extends AbstractVLCEvent> {
     void release();
 
     boolean isReleased();
-
-    ILibVLC getLibVLC();
 }

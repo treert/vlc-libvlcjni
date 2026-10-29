@@ -7,7 +7,7 @@ import java.io.FileDescriptor;
 public interface IMediaFactory extends IComponentFactory {
     String factoryId = IMediaFactory.class.getName();
 
-    IMedia getFromLocalPath(ILibVLC ILibVLC, String path);
-    IMedia getFromUri(ILibVLC ILibVLC, Uri uri);
-    IMedia getFromFileDescriptor(ILibVLC ILibVLC, FileDescriptor fd);
+    IMedia getFromLocalPath(String path);
+    IMedia getFromUri(Uri uri);
+    IMedia getFromFileDescriptor(FileDescriptor fd);
 }

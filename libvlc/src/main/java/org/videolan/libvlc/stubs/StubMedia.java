@@ -2,28 +2,24 @@ package org.videolan.libvlc.stubs;
 
 import android.net.Uri;
 
-import org.videolan.libvlc.interfaces.ILibVLC;
 import org.videolan.libvlc.interfaces.IMedia;
 
 import java.io.FileDescriptor;
 
 public class StubMedia extends StubVLCObject<IMedia.Event> implements IMedia {
     private Uri mUri;
-    private ILibVLC mILibVLC;
 
     private int mType = Type.Unknown;
 
-    public StubMedia(ILibVLC ILibVLC, String path) {
-        this(ILibVLC, Uri.parse(path));
+    public StubMedia(String path) {
+        this(Uri.parse(path));
     }
 
-    public StubMedia(ILibVLC ILibVLC, Uri uri) {
+    public StubMedia(Uri uri) {
         mUri = uri;
-        mILibVLC = ILibVLC;
     }
 
-    public StubMedia(ILibVLC ILibVLC, FileDescriptor fd) {
-        mILibVLC = ILibVLC;
+    public StubMedia(FileDescriptor fd) {
     }
 
     @Override
@@ -138,11 +134,6 @@ public class StubMedia extends StubVLCObject<IMedia.Event> implements IMedia {
     @Override
     public boolean isReleased() {
         return false;
-    }
-
-    @Override
-    public ILibVLC getLibVLC() {
-        return mILibVLC;
     }
 
     public void setType(int type) {

@@ -247,7 +247,7 @@ public class MediaBrowser {
      * @param flags see {@link MediaBrowser.Flag}
      */
     public void browse(String path, int flags) {
-        final IMedia media = mFactory.getFromLocalPath(mILibVlc, path);
+        final IMedia media = mFactory.getFromLocalPath(path);
         try {
             browse(media, flags);
         } finally {
@@ -262,7 +262,7 @@ public class MediaBrowser {
      * @param flags see {@link MediaBrowser.Flag}
      */
     public void browse(Uri uri, int flags) {
-        final IMedia media = mFactory.getFromUri(mILibVlc, uri);
+        final IMedia media = mFactory.getFromUri(uri);
         try {
             browse(media, flags);
         } finally {

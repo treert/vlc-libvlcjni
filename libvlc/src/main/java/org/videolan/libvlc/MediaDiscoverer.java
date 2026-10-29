@@ -191,7 +191,7 @@ public class MediaDiscoverer extends VLCObject<MediaDiscoverer.Event> {
 
     @SuppressWarnings("unused") /* Used from JNI */
     private void onMediaAddedFromNative(long parent, long instance) {
-        final Media media = new Media(mILibVLC, instance);
+        final Media media = new Media(instance);
         final Media parentMedia;
         synchronized (mMedias) {
             parentMedia = parent != 0 ? findMediaLocked(parent) : null;

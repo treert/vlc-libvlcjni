@@ -183,6 +183,7 @@ Java_org_videolan_libvlc_MediaPlayer_nativeNewFromLibVlc(JNIEnv *env,
 void
 Java_org_videolan_libvlc_MediaPlayer_nativeNewFromMedia(JNIEnv *env,
                                                         jobject thiz,
+                                                        jobject libvlc,
                                                         jobject jmedia,
                                                         jobject jwindow)
 {
@@ -192,10 +193,10 @@ Java_org_videolan_libvlc_MediaPlayer_nativeNewFromMedia(JNIEnv *env,
     if (!p_m_obj)
         return;
 
-    p_obj = VLCJniObject_newFromLibVlc(env, thiz, p_m_obj->p_libvlc);
+    p_obj = VLCJniObject_newFromJavaLibVlc(env, thiz, libvlc);
     if (!p_obj)
         return;
-    p_obj->u.p_mp = libvlc_media_player_new_from_media(p_m_obj->p_libvlc,
+    p_obj->u.p_mp = libvlc_media_player_new_from_media(p_obj->p_libvlc,
                                                        p_m_obj->u.p_m);
     MediaPlayer_newCommon(env, thiz, p_obj, jwindow);
 }

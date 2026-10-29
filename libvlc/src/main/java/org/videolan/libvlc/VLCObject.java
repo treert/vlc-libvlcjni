@@ -43,10 +43,6 @@ abstract class VLCObject<T extends AbstractVLCEvent> implements IVLCObject<T> {
         mILibVLC = libvlc;
     }
 
-    protected VLCObject(IVLCObject parent) {
-        mILibVLC = parent.getLibVLC();
-    }
-
     protected VLCObject() {
         mILibVLC = null;
     }
@@ -122,11 +118,6 @@ abstract class VLCObject<T extends AbstractVLCEvent> implements IVLCObject<T> {
     protected synchronized void finalize() {
         if (!isReleased())
             throw new AssertionError("VLCObject (" + getClass().getName() + ") finalized but not natively released (" + mNativeRefCount + " refs)");
-    }
-
-    @Override
-    public ILibVLC getLibVLC() {
-        return mILibVLC;
     }
 
     /**

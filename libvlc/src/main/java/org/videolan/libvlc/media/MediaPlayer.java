@@ -109,19 +109,19 @@ public class MediaPlayer
     // FIXME, this is INCORRECT, @headers are ignored
     public void setDataSource(Context context, Uri uri, Map<String, String> headers)
             throws IOException, IllegalArgumentException, SecurityException, IllegalStateException {
-        mCurrentMedia = new Media(mILibVLC, uri);
+        mCurrentMedia = new Media(uri);
         mMediaPlayer.setMedia(mCurrentMedia);
     }
 
     public void setDataSource(String path)
             throws IOException, IllegalArgumentException, SecurityException, IllegalStateException {
-        mCurrentMedia = new Media(mILibVLC, path);
+        mCurrentMedia = new Media(path);
         mMediaPlayer.setMedia(mCurrentMedia);
     }
 
     public void setDataSource(FileDescriptor fd)
             throws IOException, IllegalArgumentException, IllegalStateException {
-        mCurrentMedia = new Media(mILibVLC, fd);
+        mCurrentMedia = new Media(fd);
         mMediaPlayer.setMedia(mCurrentMedia);
     }
 

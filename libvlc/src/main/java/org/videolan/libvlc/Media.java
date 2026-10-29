@@ -25,7 +25,6 @@ import android.net.Uri;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.videolan.libvlc.interfaces.ILibVLC;
 import org.videolan.libvlc.interfaces.IMedia;
 import org.videolan.libvlc.util.AndroidUtil;
 import org.videolan.libvlc.util.VLCUtil;
@@ -104,52 +103,49 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     private boolean mFileCachingSet = false;
     private boolean mNetworkCachingSet = false;
 
+    /* In 4.0 API, a Media can be created before any LibVLC instance.
+       So load the libraries before its first native call. */
+    {
+        LibVLC.loadLibraries();
+    }
 
     /**
-     * Create a Media from libVLC and a local path starting with '/'.
+     * Create a Media from a local path starting with '/'.
      *
-     * @param ILibVLC a valid libVLC
      * @param path an absolute local path
      */
-    public Media(ILibVLC ILibVLC, String path) {
-        super(ILibVLC);
-        nativeNewFromPath(ILibVLC, path);
+    public Media(String path) {
+        nativeNewFromPath(path);
         mUri = VLCUtil.UriFromMrl(nativeGetMrl());
     }
 
     /**
-     * Create a Media from libVLC and a Uri
+     * Create a Media from a Uri
      *
-     * @param ILibVLC a valid libVLC
      * @param uri a valid RFC 2396 Uri
      */
-    public Media(ILibVLC ILibVLC, Uri uri) {
-        super(ILibVLC);
-        nativeNewFromLocation(ILibVLC, VLCUtil.encodeVLCUri(uri));
+    public Media(Uri uri) {
+        nativeNewFromLocation(VLCUtil.encodeVLCUri(uri));
         mUri = uri;
     }
 
     /**
-     * Create a Media from libVLC and a FileDescriptor
+     * Create a Media from a FileDescriptor
      *
-     * @param ILibVLC a valid LibVLC
      * @param fd file descriptor object
      */
-    public Media(ILibVLC ILibVLC, FileDescriptor fd) {
-        super(ILibVLC);
-        nativeNewFromFd(ILibVLC, fd);
+    public Media(FileDescriptor fd) {
+        nativeNewFromFd(fd);
         mUri = VLCUtil.UriFromMrl(nativeGetMrl());
     }
 
     /**
      * Create a Media from a native libvlc_media_t
      *
-     * @param ILibVLC a valid LibVLC
      * @param instance a valid libvlc_media_t
      */
-    Media(ILibVLC ILibVLC, long instance) {
-        super(ILibVLC);
-        nativeNewFromInstance(ILibVLC, instance);
+    Media(long instance) {
+        nativeNewFromInstance(instance);
         mUri = VLCUtil.UriFromMrl(nativeGetMrl());
     }
 
@@ -210,7 +206,7 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
             if (isReleased())
                 return new IMedia[0];
         }
-        final IMedia[] subItems = nativeGetSubItems(mILibVLC);
+        final IMedia[] subItems = nativeGetSubItems();
         return subItems != null ? subItems : new IMedia[0];
     }
 
@@ -417,13 +413,13 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     }
 
     /* JNI */
-    private native void nativeNewFromPath(ILibVLC ILibVLC, String path);
-    private native void nativeNewFromLocation(ILibVLC ILibVLC, String location);
-    private native void nativeNewFromFd(ILibVLC ILibVLC, FileDescriptor fd);
-    private native void nativeNewFromInstance(ILibVLC ILibVLC, long instance);
+    private native void nativeNewFromPath(String path);
+    private native void nativeNewFromLocation(String location);
+    private native void nativeNewFromFd(FileDescriptor fd);
+    private native void nativeNewFromInstance(long instance);
     private native void nativeRelease();
     private native boolean nativeIsParsed();
-    private native Media[] nativeGetSubItems(ILibVLC ILibVLC);
+    private native Media[] nativeGetSubItems();
     private native String nativeGetMrl();
     private native String nativeGetMeta(int id);
     private native Track[] nativeGetTracks(int type);
