@@ -4,7 +4,6 @@ import android.net.Uri;
 
 import org.videolan.libvlc.interfaces.ILibVLC;
 import org.videolan.libvlc.interfaces.IMedia;
-import org.videolan.libvlc.interfaces.IMediaList;
 
 import java.io.FileDescriptor;
 
@@ -33,8 +32,8 @@ public class StubMedia extends StubVLCObject<IMedia.Event> implements IMedia {
     }
 
     @Override
-    public IMediaList subItems() {
-        return new StubMediaList();
+    public IMedia[] subItems() {
+        return new IMedia[0];
     }
 
     @Override

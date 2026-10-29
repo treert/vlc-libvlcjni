@@ -305,7 +305,7 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
 
     long getDuration();
 
-    IMediaList subItems();
+    IMedia[] subItems();
 
     int getType();
 

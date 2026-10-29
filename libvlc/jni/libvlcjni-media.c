@@ -133,26 +133,6 @@ Java_org_videolan_libvlc_Media_nativeNewFromInstance(JNIEnv *env, jobject thiz,
     Media_nativeNewCommon(env, thiz, p_obj);
 }
 
-/* MediaList must be locked */
-void
-Java_org_videolan_libvlc_Media_nativeNewFromMediaList(JNIEnv *env, jobject thiz,
-                                                      jobject ml, jint index)
-{
-    vlcjni_object *p_ml_obj = VLCJniObject_getInstance(env, ml);
-    vlcjni_object *p_obj;
-
-    if (!p_ml_obj)
-        return;
-
-    p_obj = VLCJniObject_newFromLibVlc(env, thiz, p_ml_obj->p_libvlc);
-    if (!p_obj)
-        return;
-
-    p_obj->u.p_m = libvlc_media_list_item_at_index(p_ml_obj->u.p_ml, index);
-
-    Media_nativeNewCommon(env, thiz, p_obj);
-}
-
 void
 Java_org_videolan_libvlc_Media_nativeRelease(JNIEnv *env, jobject thiz)
 {
@@ -375,6 +355,78 @@ Java_org_videolan_libvlc_Media_nativeGetTracks(JNIEnv *env, jobject thiz, jint t
 
     libvlc_media_tracklist_delete(tracklist);
 
+    return array;
+}
+
+jobjectArray
+Java_org_videolan_libvlc_Media_nativeGetSubItems(JNIEnv *env, jobject thiz,
+                                                 jobject libVlc)
+{
+    vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
+
+    if (!p_obj)
+        return NULL;
+
+    libvlc_media_list_t *p_ml = libvlc_media_subitems(p_obj->u.p_m);
+    if (!p_ml)
+        return NULL;
+
+    /* Medias are converted without the list locked: it calls Java code */
+    libvlc_media_list_lock(p_ml);
+    int count = libvlc_media_list_count(p_ml);
+    libvlc_media_t **pp_m = count > 0 ? malloc(count * sizeof(*pp_m)) : NULL;
+    if (pp_m)
+        for (int i = 0; i < count; ++i)
+            pp_m[i] = libvlc_media_list_item_at_index(p_ml, i);
+    libvlc_media_list_unlock(p_ml);
+    libvlc_media_list_release(p_ml);
+
+    if (count > 0 && !pp_m)
+    {
+        throw_Exception(env, VLCJNI_EX_OUT_OF_MEMORY, "can't get sub items");
+        return NULL;
+    }
+
+    jobjectArray array = (*env)->NewObjectArray(env, count, fields.Media_clazz,
+                                                NULL);
+    int i = 0;
+    for (; array && i < count; ++i)
+    {
+        jobject jmedia = (*env)->NewObject(env, fields.Media_clazz,
+                                           fields.Media_ctorFromInstance, libVlc,
+                                           (jlong)(intptr_t) pp_m[i]);
+        if (!jmedia)
+            break;
+        (*env)->SetObjectArrayElement(env, array, i, jmedia);
+        (*env)->DeleteLocalRef(env, jmedia);
+    }
+
+    if (array && i < count)
+    {
+        /* Release the Medias already retained, then throw again */
+        jthrowable ex = (*env)->ExceptionOccurred(env);
+        (*env)->ExceptionClear(env);
+        for (int j = 0; j < i; ++j)
+        {
+            jobject jmedia = (*env)->GetObjectArrayElement(env, array, j);
+            (*env)->CallVoidMethod(env, jmedia, fields.VLCObject_release);
+            (*env)->ExceptionClear(env);
+            (*env)->DeleteLocalRef(env, jmedia);
+        }
+        (*env)->DeleteLocalRef(env, array);
+        array = NULL;
+        if (ex)
+        {
+            (*env)->Throw(env, ex);
+            (*env)->DeleteLocalRef(env, ex);
+        }
+        else
+            throw_Exception(env, VLCJNI_EX_ILLEGAL_STATE, "can't get sub item");
+    }
+
+    for (int j = 0; j < count; ++j)
+        libvlc_media_release(pp_m[j]);
+    free(pp_m);
     return array;
 }
 

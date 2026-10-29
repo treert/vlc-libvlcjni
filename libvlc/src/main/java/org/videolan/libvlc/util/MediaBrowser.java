@@ -22,6 +22,7 @@ package org.videolan.libvlc.util;
 
 import android.net.Uri;
 import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import org.videolan.libvlc.FactoryManager;
@@ -30,9 +31,10 @@ import org.videolan.libvlc.Parser;
 import org.videolan.libvlc.interfaces.ILibVLC;
 import org.videolan.libvlc.interfaces.IMedia;
 import org.videolan.libvlc.interfaces.IMediaFactory;
-import org.videolan.libvlc.interfaces.IMediaList;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class MediaBrowser {
     private static final String TAG = "MediaBrowser";
@@ -41,15 +43,16 @@ public class MediaBrowser {
     private final ILibVLC mILibVlc;
     private final ArrayList<MediaDiscoverer> mMediaDiscoverers = new ArrayList<MediaDiscoverer>();
     private final ArrayList<IMedia> mDiscovererMediaArray = new ArrayList<IMedia>();
-    private IMediaList mBrowserMediaList;
+    private IMedia[] mBrowserMedias;
     private IMedia mMedia;
     private Parser mParser;
     private Parser.Task mParseTask;
     private EventListener mEventListener;
-    private Handler mHandler;
+    private final Handler mHandler;
     /* Incremented by reset() to discard callbacks dispatched before */
     private int mGeneration = 0;
-    private boolean mAlive;
+    /* guarded by mLock */
+    private boolean mReleased = false;
     private IMediaFactory mFactory;
 
     private static final String IGNORE_LIST_OPTION =  ":ignore-filetypes=";
@@ -96,11 +99,7 @@ public class MediaBrowser {
      * With this constructor, callbacks will be executed in the main thread
      */
     public MediaBrowser(ILibVLC libvlc, EventListener listener) {
-        mFactory = ((IMediaFactory) FactoryManager.getFactory(IMediaFactory.factoryId));
-        mILibVlc = libvlc;
-        mILibVlc.retain();
-        mEventListener = listener;
-        mAlive = true;
+        this(libvlc, listener, null);
     }
 
     /**
@@ -110,14 +109,16 @@ public class MediaBrowser {
      * @param handler Optional Handler in which callbacks will be posted. If set to null, a Handler will be created running on the main thread
      */
     public MediaBrowser(ILibVLC libvlc, EventListener listener, Handler handler) {
-        this(libvlc, listener);
-        mHandler = handler;
+        mFactory = ((IMediaFactory) FactoryManager.getFactory(IMediaFactory.factoryId));
+        mHandler = handler != null ? handler : new Handler(Looper.getMainLooper());
+        mILibVlc = libvlc;
+        mILibVlc.retain();
+        mEventListener = listener;
     }
 
     /* Must be called with mLock held */
-    private void reset() {
-        for (MediaDiscoverer md : mMediaDiscoverers)
-            md.release();
+    private ArrayList<MediaDiscoverer> reset() {
+        final ArrayList<MediaDiscoverer> discoverers = new ArrayList<>(mMediaDiscoverers);
         mMediaDiscoverers.clear();
         mDiscovererMediaArray.clear();
         if (mParseTask != null) {
@@ -130,28 +131,45 @@ public class MediaBrowser {
             mMedia = null;
         }
 
-        if (mBrowserMediaList != null) {
-            mBrowserMediaList.release();
-            mBrowserMediaList = null;
+        if (mBrowserMedias != null) {
+            for (IMedia media : mBrowserMedias)
+                media.release();
+            mBrowserMedias = null;
         }
         mGeneration++;
+        return discoverers;
+    }
+
+    /* Must be called without mLock held. MediaDiscoverer.release() waits for
+       the running DiscovererListener callback, which takes mLock */
+    private static void releaseDiscoverers(ArrayList<MediaDiscoverer> discoverers) {
+        for (MediaDiscoverer md : discoverers)
+            md.release();
     }
 
     /**
      * Release the MediaBrowser.
+     *
+     * The browse() and discoverNetworkShares() calls that run after, or
+     * concurrently and lose the race, do nothing.
      */
     public void release() {
+        final ArrayList<MediaDiscoverer> discoverers;
+        final Parser parser;
         synchronized (mLock) {
-            reset();
-            if (!mAlive)
+            if (mReleased)
                 throw new IllegalStateException("MediaBrowser released more than one time");
-            if (mParser != null) {
-                mParser.release();
-                mParser = null;
-            }
-            mILibVlc.release();
-            mAlive = false;
+            discoverers = reset();
+            parser = mParser;
+            mParser = null;
+            mReleased = true;
         }
+        releaseDiscoverers(discoverers);
+        /* Parser.release() waits for the running onParsed(), which takes
+           mLock. Release it without mLock held */
+        if (parser != null)
+            parser.release();
+        mILibVlc.release();
     }
 
     /**
@@ -159,10 +177,12 @@ public class MediaBrowser {
      * @param eventListener new EventListener for this browser
      */
     public void changeEventListener(EventListener eventListener){
+        final ArrayList<MediaDiscoverer> discoverers;
         synchronized (mLock) {
-            reset();
+            discoverers = reset();
             mEventListener = eventListener;
         }
+        releaseDiscoverers(discoverers);
     }
 
     /* Must be called with mLock held */
@@ -177,17 +197,26 @@ public class MediaBrowser {
      * Discover all networks shares
      */
     public void discoverNetworkShares() {
-        synchronized (mLock) {
-            reset();
+        ArrayList<MediaDiscoverer> discoverers = null;
+        try {
+            synchronized (mLock) {
+                if (mReleased)
+                    return;
+                discoverers = reset();
 
-            final MediaDiscoverer.Description descriptions[] =
-                    MediaDiscoverer.list(mILibVlc, MediaDiscoverer.Description.Category.Lan);
-            if (descriptions == null)
-                return;
-            for (MediaDiscoverer.Description description : descriptions) {
-                Log.i(TAG, "starting " + description.name + " discover (" + description.longName + ")");
-                startMediaDiscoverer(description.name);
+                final MediaDiscoverer.Description descriptions[] =
+                        MediaDiscoverer.list(mILibVlc, MediaDiscoverer.Description.Category.Lan);
+                if (descriptions != null) {
+                    for (MediaDiscoverer.Description description : descriptions) {
+                        Log.i(TAG, "starting " + description.name + " discover (" + description.longName + ")");
+                        startMediaDiscoverer(description.name);
+                    }
+                }
             }
+        } finally {
+            /* Also when a discoverer can't be created */
+            if (discoverers != null)
+                releaseDiscoverers(discoverers);
         }
     }
 
@@ -196,9 +225,18 @@ public class MediaBrowser {
      * @param serviceName see {@link MediaDiscoverer.Description.Category#name}
      */
     public void discoverNetworkShares(String serviceName) {
-        synchronized (mLock) {
-            reset();
-            startMediaDiscoverer(serviceName);
+        ArrayList<MediaDiscoverer> discoverers = null;
+        try {
+            synchronized (mLock) {
+                if (mReleased)
+                    return;
+                discoverers = reset();
+                startMediaDiscoverer(serviceName);
+            }
+        } finally {
+            /* Also when the discoverer can't be created */
+            if (discoverers != null)
+                releaseDiscoverers(discoverers);
         }
     }
 
@@ -210,8 +248,11 @@ public class MediaBrowser {
      */
     public void browse(String path, int flags) {
         final IMedia media = mFactory.getFromLocalPath(mILibVlc, path);
-        browse(media, flags);
-        media.release();
+        try {
+            browse(media, flags);
+        } finally {
+            media.release();
+        }
     }
 
     /**
@@ -222,8 +263,11 @@ public class MediaBrowser {
      */
     public void browse(Uri uri, int flags) {
         final IMedia media = mFactory.getFromUri(mILibVlc, uri);
-        browse(media, flags);
-        media.release();
+        try {
+            browse(media, flags);
+        } finally {
+            media.release();
+        }
     }
 
     /**
@@ -237,27 +281,45 @@ public class MediaBrowser {
          * so increment ref count in order to don't clean it with the medialist
          */
         media.retain();
-        if ((flags & Flag.NoSlavesAutodetect) != 0)
-            media.addOption(":no-sub-autodetect-file");
-        if ((flags & Flag.ShowHiddenFiles) != 0)
-            media.addOption(":show-hiddenfiles");
-        int parseFlags = Parser.Flags.Parse;
-        if ((flags & Flag.Interact) != 0)
-            parseFlags |= Parser.Flags.DoInteract;
-        synchronized (mLock) {
-            media.addOption(IGNORE_LIST_OPTION + mIgnoreList);
-            reset();
-            if (mParser == null) {
-                final Parser.Config config = new Parser.Config();
-                config.timeout = 0;
-                mParser = new Parser(mILibVlc, config);
+        ArrayList<MediaDiscoverer> discoverers = null;
+        /* Set once mMedia holds the media reference retained above */
+        boolean mediaHeld = false;
+        Runnable event = null;
+        try {
+            if ((flags & Flag.NoSlavesAutodetect) != 0)
+                media.addOption(":no-sub-autodetect-file");
+            if ((flags & Flag.ShowHiddenFiles) != 0)
+                media.addOption(":show-hiddenfiles");
+            int parseFlags = Parser.Flags.Parse;
+            if ((flags & Flag.Interact) != 0)
+                parseFlags |= Parser.Flags.DoInteract;
+            synchronized (mLock) {
+                /* The finally block releases the media retained above */
+                if (mReleased)
+                    return;
+                media.addOption(IGNORE_LIST_OPTION + mIgnoreList);
+                discoverers = reset();
+                if (mParser == null) {
+                    final Parser.Config config = new Parser.Config();
+                    config.timeout = 0;
+                    mParser = new Parser(mILibVlc, config);
+                }
+                mMedia = media;
+                mediaHeld = true;
+                mParseTask = mParser.parse(new Parser.ParseRequest(media).setFlags(parseFlags),
+                                           mParseListener);
+                if (mParseTask == null)
+                    event = newEvent(mGeneration, EventListener::onBrowseEnd, null);
             }
-            mMedia = media;
-            mParseTask = mParser.parse(new Parser.ParseRequest(media).setFlags(parseFlags),
-                                       mParseListener);
-            if (mParseTask == null)
-                dispatch(mGeneration, EventListener::onBrowseEnd, null);
+        } finally {
+            /* Also when the parser or the parse task can't be created */
+            if (!mediaHeld)
+                media.release();
+            if (discoverers != null)
+                releaseDiscoverers(discoverers);
         }
+        if (event != null)
+            dispatch(event);
     }
 
     /**
@@ -265,8 +327,8 @@ public class MediaBrowser {
      */
     public int getMediaCount() {
         synchronized (mLock) {
-            if (mBrowserMediaList != null)
-                return mBrowserMediaList.getCount();
+            if (mBrowserMedias != null)
+                return mBrowserMedias.length;
             return mDiscovererMediaArray.size();
         }
     }
@@ -278,9 +340,8 @@ public class MediaBrowser {
         synchronized (mLock) {
             if (index < 0 || index >= getMediaCount())
                 throw new IndexOutOfBoundsException();
-            if (mBrowserMediaList != null)
-                return mBrowserMediaList.getMediaAt(index);
-            final IMedia media = mDiscovererMediaArray.get(index);
+            final IMedia media = mBrowserMedias != null ? mBrowserMedias[index]
+                                                        : mDiscovererMediaArray.get(index);
             media.retain();
             return media;
         }
@@ -302,8 +363,10 @@ public class MediaBrowser {
         void run(EventListener listener);
     }
 
-    private void dispatch(int generation, ListenerCallback callback, IMedia media) {
-        final Runnable runnable = () -> {
+    /* Create a listener event, skipped if the browser is reset before it runs.
+       The media, if any, is released after the event */
+    private Runnable newEvent(int generation, ListenerCallback callback, IMedia media) {
+        return () -> {
             try {
                 final EventListener listener;
                 synchronized (mLock) {
@@ -316,35 +379,84 @@ public class MediaBrowser {
                     media.release();
             }
         };
-        if (mHandler != null)
-            mHandler.post(runnable);
-        else
-            runnable.run();
+    }
+
+    /* Post the events, so that the listener is never called from the browser
+       methods, nor from the Parser and MediaDiscoverer callbacks, that
+       release() waits for */
+    private void dispatch(List<Runnable> events) {
+        for (Runnable event : events)
+            mHandler.post(event);
+    }
+
+    private void dispatch(Runnable event) {
+        dispatch(Collections.singletonList(event));
+    }
+
+    /* Must be called with mLock held. Returns the events to dispatch() once
+       mLock is released */
+    private List<Runnable> publishSubItems(int generation, IMedia[] medias) {
+        mBrowserMedias = medias;
+        final ArrayList<Runnable> events = new ArrayList<>(medias.length + 1);
+        for (int i = 0; i < medias.length; ++i) {
+            final IMedia media = medias[i];
+            final int index = i;
+            media.retain();
+            events.add(newEvent(generation, listener -> listener.onMediaAdded(index, media), media));
+        }
+        events.add(newEvent(generation, EventListener::onBrowseEnd, null));
+        return events;
     }
 
     private final Parser.ParseListener mParseListener = new Parser.ParseListener() {
         @Override
         public void onParsed(Parser.Task task, int status) {
+            final int generation;
+            final List<Runnable> events;
             synchronized (mLock) {
                 if (task != mParseTask)
                     return;
                 mParseTask = null;
-                final int generation = mGeneration;
-                IMedia[] medias = new IMedia[0];
-                if (status == Parser.Status.Done) {
-                    mBrowserMediaList = mMedia.subItems();
-                    medias = new IMedia[mBrowserMediaList.getCount()];
-                    for (int i = 0; i < medias.length; ++i)
-                        medias[i] = mBrowserMediaList.getMediaAt(i);
-                }
-                /* Without a Handler, the listener can reset the browser */
-                for (int i = 0; i < medias.length; ++i) {
-                    final IMedia media = medias[i];
-                    final int index = i;
-                    dispatch(generation, listener -> listener.onMediaAdded(index, media), media);
-                }
-                dispatch(generation, EventListener::onBrowseEnd, null);
+                generation = mGeneration;
+                events = status != Parser.Status.Done
+                       ? publishSubItems(generation, new IMedia[0]) : null;
             }
+            if (events != null) {
+                dispatch(events);
+                return;
+            }
+
+            /* The Parser calls this listener on the main thread. Create the
+               sub items Medias on the Handler thread, without mLock held so
+               that the other threads calling the browser don't wait for it */
+            mHandler.post(() -> {
+                final IMedia parent;
+                final boolean retained;
+                synchronized (mLock) {
+                    if (generation != mGeneration)
+                        return;
+                    parent = mMedia;
+                    retained = parent.retain();
+                }
+                try {
+                    final IMedia[] medias = parent.subItems();
+                    List<Runnable> subItemEvents = null;
+                    synchronized (mLock) {
+                        if (generation == mGeneration)
+                            subItemEvents = publishSubItems(generation, medias);
+                    }
+                    if (subItemEvents != null) {
+                        dispatch(subItemEvents);
+                        return;
+                    }
+                    /* Reset during the conversion */
+                    for (IMedia media : medias)
+                        media.release();
+                } finally {
+                    if (retained)
+                        parent.release();
+                }
+            });
         }
     };
 
@@ -357,21 +469,24 @@ public class MediaBrowser {
 
         @Override
         public void onMediaAdded(IMedia parent, IMedia media) {
+            final Runnable event;
             synchronized (mLock) {
                 if (mDiscovererGeneration != mGeneration)
                     return;
 
                 /* The discoverer keeps the media until onMediaRemoved() returns
-                   or it is released by reset() */
+                   or it is released, after reset() */
                 mDiscovererMediaArray.add(media);
                 /* The event runs later, after the discoverer may release it */
                 media.retain();
-                dispatch(mGeneration, listener -> listener.onMediaAdded(-1, media), media);
+                event = newEvent(mGeneration, listener -> listener.onMediaAdded(-1, media), media);
             }
+            dispatch(event);
         }
 
         @Override
         public void onMediaRemoved(IMedia media) {
+            final Runnable event;
             synchronized (mLock) {
                 if (mDiscovererGeneration != mGeneration)
                     return;
@@ -381,8 +496,9 @@ public class MediaBrowser {
                 mDiscovererMediaArray.remove(index);
                 /* The discoverer releases the media once this returns */
                 media.retain();
-                dispatch(mGeneration, listener -> listener.onMediaRemoved(index, media), media);
+                event = newEvent(mGeneration, listener -> listener.onMediaRemoved(index, media), media);
             }
+            dispatch(event);
         }
     }
 }

@@ -43,8 +43,11 @@ CLAZZ(Picture, "org/videolan/libvlc/Picture")
 FIELD(FileDescriptor, descriptor, "I")
 
 FIELD(VLCObject, mInstance, "J")
+METHOD(VLCObject, release, GetMethodID, "()V")
 METHOD(VLCObject, dispatchEventFromNative, GetMethodID, "(IJJFLjava/lang/String;)V")
 
+CTOR(Media, ctorFromInstance,
+    "(Lorg/videolan/libvlc/interfaces/ILibVLC;J)V")
 METHOD(Media, createAudioTrackFromNative, GetStaticMethodID,
     "(Ljava/lang/String;Ljava/lang/String;ZLjava/lang/String;"
     "Ljava/lang/String;IIIILjava/lang/String;Ljava/lang/String;II)"

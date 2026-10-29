@@ -48,7 +48,6 @@ struct vlcjni_object
     union {
         libvlc_instance_t *p_libvlc;
         libvlc_media_t *p_m;
-        libvlc_media_list_t *p_ml;
         libvlc_media_discoverer_t *p_md;
         libvlc_media_player_t *p_mp;
         libvlc_renderer_discoverer_t *p_rd;

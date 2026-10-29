@@ -22,11 +22,11 @@ package org.videolan.libvlc;
 
 import android.net.Uri;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.videolan.libvlc.interfaces.ILibVLC;
 import org.videolan.libvlc.interfaces.IMedia;
-import org.videolan.libvlc.interfaces.IMediaList;
 import org.videolan.libvlc.util.AndroidUtil;
 import org.videolan.libvlc.util.VLCUtil;
 
@@ -98,7 +98,6 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     }
 
     private Uri mUri = null;
-    private MediaList mSubItems = null;
     private final String mNativeMetas[] = new String[Meta.MAX];
     private long mDuration = -1;
     private int mType = -1;
@@ -154,21 +153,6 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
         mUri = VLCUtil.UriFromMrl(nativeGetMrl());
     }
 
-    /**
-     *
-     * @param ml Should not be released and locked
-     * @param index index of the Media from the MediaList
-     */
-    protected Media(IMediaList ml, int index) {
-        super(ml);
-        if (ml == null || ml.isReleased())
-            throw new IllegalArgumentException("MediaList is null or released");
-        if (!ml.isLocked())
-            throw new IllegalStateException("MediaList should be locked");
-        nativeNewFromMediaList(ml, index);
-        mUri = VLCUtil.UriFromMrl(nativeGetMrl());
-    }
-
     public void setEventListener(EventListener listener) {
         super.setEventListener(listener);
     }
@@ -216,23 +200,18 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     }
 
     /**
-     * Get the subItems MediaList associated with the Media. This Media should be alive (not released).
+     * Get the sub items of the Media.
      *
-     * @return subItems as a MediaList. This MediaList should be released with {@link #release()}.
+     * @return the sub items, each one should be released with {@link #release()}
      */
-    public MediaList subItems() {
+    @NonNull
+    public IMedia[] subItems() {
         synchronized (this) {
-            if (mSubItems != null) {
-                mSubItems.retain();
-                return mSubItems;
-            }
+            if (isReleased())
+                return new IMedia[0];
         }
-        final MediaList subItems = new MediaList(this);
-        synchronized (this) {
-            mSubItems = subItems;
-            mSubItems.retain();
-            return mSubItems;
-        }
+        final IMedia[] subItems = nativeGetSubItems(mILibVLC);
+        return subItems != null ? subItems : new IMedia[0];
     }
 
     /**
@@ -434,8 +413,6 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
 
     @Override
     protected void onReleaseNative() {
-        if (mSubItems != null)
-            mSubItems.release();
         nativeRelease();
     }
 
@@ -443,10 +420,10 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     private native void nativeNewFromPath(ILibVLC ILibVLC, String path);
     private native void nativeNewFromLocation(ILibVLC ILibVLC, String location);
     private native void nativeNewFromFd(ILibVLC ILibVLC, FileDescriptor fd);
-    private native void nativeNewFromMediaList(IMediaList ml, int index);
     private native void nativeNewFromInstance(ILibVLC ILibVLC, long instance);
     private native void nativeRelease();
     private native boolean nativeIsParsed();
+    private native Media[] nativeGetSubItems(ILibVLC ILibVLC);
     private native String nativeGetMrl();
     private native String nativeGetMeta(int id);
     private native Track[] nativeGetTracks(int type);
