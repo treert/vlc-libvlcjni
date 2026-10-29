@@ -182,32 +182,29 @@ public class MediaDiscoverer extends VLCObject<MediaDiscoverer.Event> {
         }
     }
 
-    private Media findMediaLocked(long instance) {
-        for (Media media : mMedias)
-            if (media.getInstance() == instance)
-                return media;
-        return null;
-    }
-
     @SuppressWarnings("unused") /* Used from JNI */
-    private void onMediaAddedFromNative(long parent, long instance) {
-        final Media media = new Media(instance);
+    private void onMediaAddedFromNative(Media parent, Media media) {
         final Media parentMedia;
         synchronized (mMedias) {
-            parentMedia = parent != 0 ? findMediaLocked(parent) : null;
+            parentMedia = parent != null && mMedias.contains(parent) ? parent : null;
             mMedias.add(media);
         }
+        /* A listed parent is kept by mMedias */
+        if (parent != null)
+            parent.release();
         postToMainThread(() -> mListener.onMediaAdded(parentMedia, media));
     }
 
     @SuppressWarnings("unused") /* Used from JNI */
-    private void onMediaRemovedFromNative(long instance) {
-        final Media media;
+    private void onMediaRemovedFromNative(Media media) {
+        final boolean listed;
         synchronized (mMedias) {
-            media = findMediaLocked(instance);
-            if (media == null)
-                return;
+            listed = mMedias.contains(media);
         }
+        /* A listed media is kept by mMedias */
+        media.release();
+        if (!listed)
+            return;
         postToMainThread(() -> {
             try {
                 mListener.onMediaRemoved(media);

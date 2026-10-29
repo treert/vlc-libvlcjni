@@ -43,6 +43,7 @@ CLAZZ(Picture, "org/videolan/libvlc/Picture")
 FIELD(FileDescriptor, descriptor, "I")
 
 FIELD(VLCObject, mInstance, "J")
+METHOD(VLCObject, retain, GetMethodID, "()Z")
 METHOD(VLCObject, release, GetMethodID, "()V")
 METHOD(VLCObject, dispatchEventFromNative, GetMethodID, "(IJJFLjava/lang/String;)V")
 
@@ -80,8 +81,10 @@ FIELD(MediaPlayer_Equalizer, mInstance, "J")
 METHOD(MediaDiscoverer, createDescriptionFromNative, GetStaticMethodID,
     "(Ljava/lang/String;Ljava/lang/String;I)"
     "Lorg/videolan/libvlc/MediaDiscoverer$Description;")
-METHOD(MediaDiscoverer, onMediaAddedFromNative, GetMethodID, "(JJ)V")
-METHOD(MediaDiscoverer, onMediaRemovedFromNative, GetMethodID, "(J)V")
+METHOD(MediaDiscoverer, onMediaAddedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/Media;Lorg/videolan/libvlc/Media;)V")
+METHOD(MediaDiscoverer, onMediaRemovedFromNative, GetMethodID,
+    "(Lorg/videolan/libvlc/Media;)V")
 
 METHOD(RendererDiscoverer, createDescriptionFromNative, GetStaticMethodID,
     "(Ljava/lang/String;Ljava/lang/String;)"

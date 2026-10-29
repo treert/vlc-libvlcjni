@@ -92,6 +92,10 @@ void VLCJniObject_attachEvents(vlcjni_object *p_obj, event_cb pf_event_cb,
                                libvlc_event_manager_t *p_event_manager,
                                const int *p_events);
 
+/* Get the registered Java Media of a libvlc media, retained, or a new one */
+jobject
+media_to_jobject(JNIEnv *env, libvlc_media_t *p_m);
+
 jobject
 media_track_to_jobject(JNIEnv *env, libvlc_media_track_t *track);
 

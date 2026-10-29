@@ -26,6 +26,100 @@
 
 #define META_MAX 25
 
+/* Protects the media user_data */
+static pthread_mutex_t media_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* Must be called with media_lock held */
+static jobject
+media_get_registered(JNIEnv *env, libvlc_media_t *p_m)
+{
+    jweak weak = libvlc_media_get_user_data(p_m);
+    return weak ? (*env)->NewLocalRef(env, weak) : NULL;
+}
+
+static void
+media_register(vlcjni_object *p_obj)
+{
+    pthread_mutex_lock(&media_lock);
+    libvlc_media_set_user_data(p_obj->u.p_m, p_obj->weak_thiz);
+    pthread_mutex_unlock(&media_lock);
+}
+
+jobject
+media_to_jobject(JNIEnv *env, libvlc_media_t *p_m)
+{
+    /* Registered Media being released, that can't be retained anymore */
+    jobject jdead = NULL;
+
+    for (;;)
+    {
+        pthread_mutex_lock(&media_lock);
+        jobject jmedia = media_get_registered(env, p_m);
+        pthread_mutex_unlock(&media_lock);
+
+        if (jmedia && !(*env)->IsSameObject(env, jmedia, jdead))
+        {
+            jboolean retained = (*env)->CallBooleanMethod(env, jmedia,
+                                                          fields.VLCObject_retain);
+            if ((*env)->ExceptionCheck(env))
+                retained = false;
+            if (retained)
+            {
+                if (jdead)
+                    (*env)->DeleteLocalRef(env, jdead);
+                return jmedia;
+            }
+            if (jdead)
+                (*env)->DeleteLocalRef(env, jdead);
+            jdead = jmedia;
+            if ((*env)->ExceptionCheck(env))
+                break;
+        }
+        else if (jmedia)
+            (*env)->DeleteLocalRef(env, jmedia);
+
+        /* Created outside the lock as the constructor calls Java code */
+        jobject jnew = (*env)->NewObject(env, fields.Media_clazz,
+                                         fields.Media_ctorFromInstance,
+                                         (jlong)(intptr_t) p_m);
+        if (!jnew)
+            break;
+        vlcjni_object *p_new = VLCJniObject_getInstance(env, jnew);
+        if (!p_new)
+        {
+            (*env)->DeleteLocalRef(env, jnew);
+            break;
+        }
+
+        pthread_mutex_lock(&media_lock);
+        jobject jcur = media_get_registered(env, p_m);
+        bool publish = !jcur || (*env)->IsSameObject(env, jcur, jdead);
+        if (publish)
+            libvlc_media_set_user_data(p_m, p_new->weak_thiz);
+        pthread_mutex_unlock(&media_lock);
+        if (jcur)
+            (*env)->DeleteLocalRef(env, jcur);
+
+        if (publish)
+        {
+            if (jdead)
+                (*env)->DeleteLocalRef(env, jdead);
+            return jnew;
+        }
+
+        /* Another Media was registered from another thread before this
+           could be published so use that and release this */
+        (*env)->CallVoidMethod(env, jnew, fields.VLCObject_release);
+        (*env)->DeleteLocalRef(env, jnew);
+        if ((*env)->ExceptionCheck(env))
+            break;
+    }
+
+    if (jdead)
+        (*env)->DeleteLocalRef(env, jdead);
+    return NULL;
+}
+
 static int
 Media_nativeNewCommon(JNIEnv *env, jobject thiz, vlcjni_object *p_obj)
 {
@@ -64,7 +158,8 @@ Media_nativeNewFromCb(JNIEnv *env, jobject thiz, jstring jmrl,
 
     (*env)->ReleaseStringUTFChars(env, jmrl, p_mrl);
 
-    Media_nativeNewCommon(env, thiz, p_obj);
+    if (Media_nativeNewCommon(env, thiz, p_obj) == 0)
+        media_register(p_obj);
 }
 
 void
@@ -114,7 +209,8 @@ Java_org_videolan_libvlc_Media_nativeNewFromFd(JNIEnv *env, jobject thiz,
 
     p_obj->u.p_m = libvlc_media_new_fd(fd);
 
-    Media_nativeNewCommon(env, thiz, p_obj);
+    if (Media_nativeNewCommon(env, thiz, p_obj) == 0)
+        media_register(p_obj);
 }
 
 void
@@ -137,6 +233,11 @@ Java_org_videolan_libvlc_Media_nativeRelease(JNIEnv *env, jobject thiz)
 
     if (!p_obj)
         return;
+
+    pthread_mutex_lock(&media_lock);
+    if (libvlc_media_get_user_data(p_obj->u.p_m) == p_obj->weak_thiz)
+        libvlc_media_set_user_data(p_obj->u.p_m, NULL);
+    pthread_mutex_unlock(&media_lock);
 
     libvlc_media_release(p_obj->u.p_m);
 
@@ -388,9 +489,7 @@ Java_org_videolan_libvlc_Media_nativeGetSubItems(JNIEnv *env, jobject thiz)
     int i = 0;
     for (; array && i < count; ++i)
     {
-        jobject jmedia = (*env)->NewObject(env, fields.Media_clazz,
-                                           fields.Media_ctorFromInstance,
-                                           (jlong)(intptr_t) pp_m[i]);
+        jobject jmedia = media_to_jobject(env, pp_m[i]);
         if (!jmedia)
             break;
         (*env)->SetObjectArrayElement(env, array, i, jmedia);

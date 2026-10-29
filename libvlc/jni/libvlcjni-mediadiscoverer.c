@@ -24,8 +24,9 @@
 JNIEnv *jni_get_env(const char *name);
 
 static void
-MediaDiscoverer_call(vlcjni_object *p_obj, jmethodID method, jlong arg1,
-                     jlong arg2, bool b_two_args)
+MediaDiscoverer_call(vlcjni_object *p_obj, jmethodID method,
+                     libvlc_media_t *parent, libvlc_media_t *media,
+                     bool b_two_args)
 {
     JNIEnv *env = jni_get_env(THREAD_NAME);
     if (!env)
@@ -35,10 +36,22 @@ MediaDiscoverer_call(vlcjni_object *p_obj, jmethodID method, jlong arg1,
     if (!thiz)
         return;
 
-    if (b_two_args)
-        (*env)->CallVoidMethod(env, thiz, method, arg1, arg2);
-    else
-        (*env)->CallVoidMethod(env, thiz, method, arg1);
+    jobject jmedia = media_to_jobject(env, media);
+    if (jmedia)
+    {
+        if (b_two_args)
+        {
+            jobject jparent = parent ? media_to_jobject(env, parent) : NULL;
+            if ((*env)->ExceptionCheck(env))
+                (*env)->ExceptionClear(env);
+            (*env)->CallVoidMethod(env, thiz, method, jparent, jmedia);
+            if (jparent)
+                (*env)->DeleteLocalRef(env, jparent);
+        }
+        else
+            (*env)->CallVoidMethod(env, thiz, method, jmedia);
+        (*env)->DeleteLocalRef(env, jmedia);
+    }
 
     if ((*env)->ExceptionCheck(env))
         (*env)->ExceptionClear(env);
@@ -49,14 +62,14 @@ static void
 on_media_added(void *opaque, libvlc_media_t *parent, libvlc_media_t *media)
 {
     MediaDiscoverer_call(opaque, fields.MediaDiscoverer_onMediaAddedFromNative,
-                         (jlong)(intptr_t) parent, (jlong)(intptr_t) media, true);
+                         parent, media, true);
 }
 
 static void
 on_media_removed(void *opaque, libvlc_media_t *media)
 {
     MediaDiscoverer_call(opaque, fields.MediaDiscoverer_onMediaRemovedFromNative,
-                         (jlong)(intptr_t) media, 0, false);
+                         NULL, media, false);
 }
 
 void

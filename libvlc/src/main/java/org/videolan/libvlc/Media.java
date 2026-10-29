@@ -144,7 +144,8 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
      *
      * @param instance a valid libvlc_media_t
      */
-    Media(long instance) {
+    @SuppressWarnings("unused") /* Used from JNI */
+    private Media(long instance) {
         nativeNewFromInstance(instance);
         mUri = VLCUtil.UriFromMrl(nativeGetMrl());
     }
