@@ -281,8 +281,6 @@ public interface IMedia extends IVLCObject {
 
     String getMeta(int id);
 
-    String getMeta(int id, boolean force);
-
     void setHWDecoderEnabled(boolean enabled, boolean force);
 
     void addOption(String option);

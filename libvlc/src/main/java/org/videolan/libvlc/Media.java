@@ -97,9 +97,6 @@ public class Media extends VLCObject implements IMedia {
     }
 
     private Uri mUri = null;
-    private final String mNativeMetas[] = new String[Meta.MAX];
-    private long mDuration = -1;
-    private int mType = -1;
     private boolean mFileCachingSet = false;
     private boolean mNetworkCachingSet = false;
 
@@ -162,16 +159,10 @@ public class Media extends VLCObject implements IMedia {
      */
     public long getDuration() {
         synchronized (this) {
-            if (mDuration != -1)
-                return mDuration;
             if (isReleased())
                 return 0;
         }
-        final long duration = nativeGetDuration();
-        synchronized (this) {
-            mDuration = duration;
-            return mDuration;
-        }
+        return nativeGetDuration();
     }
 
     /**
@@ -207,16 +198,10 @@ public class Media extends VLCObject implements IMedia {
      */
     public int getType() {
         synchronized (this) {
-            if (mType != -1)
-                return mType;
             if (isReleased())
                 return Type.Unknown;
         }
-        final int type = nativeGetType();
-        synchronized (this) {
-            mType = type;
-            return mType;
-        }
+        return nativeGetType();
     }
 
     /**
@@ -276,32 +261,14 @@ public class Media extends VLCObject implements IMedia {
      * @return meta or null if not found
      */
     public String getMeta(int id) {
-        return getMeta(id, false);
-    }
-
-    /**
-     * Get a Meta.
-     *
-     * @param id see {@link Meta}
-     * @param force force the native call to be done
-     * @return meta or null if not found
-     */
-    public String getMeta(int id, boolean force) {
         if (id < 0 || id >= Meta.MAX)
             return null;
 
-        if (!force) synchronized (this) {
-            if (mNativeMetas[id] != null)
-                return mNativeMetas[id];
+        synchronized (this) {
             if (isReleased())
                 return null;
         }
-
-        final String meta = nativeGetMeta(id);
-        synchronized (this) {
-            mNativeMetas[id] = meta;
-            return meta;
-        }
+        return nativeGetMeta(id);
     }
 
 
