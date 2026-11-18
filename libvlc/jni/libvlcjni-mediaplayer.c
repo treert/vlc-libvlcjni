@@ -756,6 +756,38 @@ Java_org_videolan_libvlc_MediaPlayer_nativeGetSelectedTrack(JNIEnv *env,
     return jtrack;
 }
 
+jobject
+Java_org_videolan_libvlc_MediaPlayer_nativeGetTrackFromID(JNIEnv *env,
+                                                          jobject thiz,
+                                                          jstring jtrack)
+{
+    vlcjni_object *p_obj = VLCJniObject_getInstance(env, thiz);
+
+    if (!p_obj)
+        return NULL;
+
+    const char *psz_track;
+    if (!jtrack || !(psz_track = (*env)->GetStringUTFChars(env, jtrack, 0)))
+    {
+        throw_Exception(env, VLCJNI_EX_ILLEGAL_ARGUMENT, "track str invalid");
+        return NULL;
+    }
+
+    libvlc_media_track_t *track =
+        libvlc_media_player_get_track_from_id(p_obj->u.p_mp, psz_track);
+
+    (*env)->ReleaseStringUTFChars(env, jtrack, psz_track);
+
+    if (track == NULL)
+        return NULL;
+
+    jobject jtrack_obj = media_track_to_jobject(env, track);
+
+    libvlc_media_track_release(track);
+
+    return jtrack_obj;
+}
+
 jboolean
 Java_org_videolan_libvlc_MediaPlayer_nativeSelectTrack(JNIEnv *env,
                                                        jobject thiz,
