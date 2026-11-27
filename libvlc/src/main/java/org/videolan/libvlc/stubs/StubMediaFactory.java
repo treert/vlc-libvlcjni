@@ -1,6 +1,5 @@
 package org.videolan.libvlc.stubs;
 
-import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 
 import org.videolan.libvlc.interfaces.IMediaFactory;
@@ -23,10 +22,5 @@ public class StubMediaFactory implements IMediaFactory {
     @Override
     public IMedia getFromFileDescriptor(ILibVLC ILibVLC, FileDescriptor fd) {
         return new StubMedia(ILibVLC, fd);
-    }
-
-    @Override
-    public IMedia getFromAssetFileDescriptor(ILibVLC ILibVLC, AssetFileDescriptor assetFileDescriptor) {
-        return new StubMedia(ILibVLC, assetFileDescriptor);
     }
 }

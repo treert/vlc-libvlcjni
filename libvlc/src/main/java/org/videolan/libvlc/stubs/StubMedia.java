@@ -1,6 +1,5 @@
 package org.videolan.libvlc.stubs;
 
-import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 
 import org.videolan.libvlc.interfaces.ILibVLC;
@@ -25,10 +24,6 @@ public class StubMedia extends StubVLCObject<IMedia.Event> implements IMedia {
     }
 
     public StubMedia(ILibVLC ILibVLC, FileDescriptor fd) {
-        mILibVLC = ILibVLC;
-    }
-
-    public StubMedia(ILibVLC ILibVLC, AssetFileDescriptor assetFileDescriptor) {
         mILibVLC = ILibVLC;
     }
 

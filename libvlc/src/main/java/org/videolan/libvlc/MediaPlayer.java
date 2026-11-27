@@ -27,7 +27,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.res.AssetFileDescriptor;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
@@ -52,7 +51,6 @@ import org.videolan.libvlc.util.VLCUtil;
 import org.videolan.libvlc.util.VLCVideoLayout;
 
 import java.io.File;
-import java.io.IOException;
 
 @SuppressWarnings("unused, JniMissingFunction")
 public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
@@ -424,7 +422,6 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
 
     private IMedia mMedia = null;
     private RendererItem mRenderer = null;
-    private AssetFileDescriptor mAfd = null;
     private boolean mPlaying = false;
     private boolean mPlayRequested = false;
     private boolean mListenAudioPlug = true;
@@ -766,26 +763,6 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
     }
 
     /**
-     * Load an asset and starts playback
-     * @param context An application context, mandatory to access assets
-     * @param assetFilename relative path of the asset in app assets folder
-     * @throws IOException
-     */
-    public void playAsset(@NonNull Context context, @NonNull String assetFilename) throws IOException {
-        mAfd = context.getAssets().openFd(assetFilename);
-        play(mAfd);
-    }
-
-    /**
-     * Load an asset and starts playback
-     * @param afd The {@link AssetFileDescriptor} to play
-     */
-    public void play(@NonNull AssetFileDescriptor afd) {
-        final IMedia media = new Media(mILibVLC, afd);
-        play(media);
-    }
-
-    /**
      * Play a media via its mrl
      * @param path Path of the media file to play
      */
@@ -823,9 +800,6 @@ public class MediaPlayer extends VLCObject<MediaPlayer.Event> {
             mPlaying = false;
         }
         nativeStop();
-        if (mAfd != null) try {
-            mAfd.close();
-        } catch (IOException ignored) {}
     }
 
     /**

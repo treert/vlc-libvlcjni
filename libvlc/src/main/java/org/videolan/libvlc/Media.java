@@ -20,7 +20,6 @@
 
 package org.videolan.libvlc;
 
-import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 
 import androidx.annotation.Nullable;
@@ -148,20 +147,6 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     public Media(ILibVLC ILibVLC, FileDescriptor fd) {
         super(ILibVLC);
         nativeNewFromFd(ILibVLC, fd);
-        mUri = VLCUtil.UriFromMrl(nativeGetMrl());
-    }
-
-    /**
-     * Create a Media from libVLC and an AssetFileDescriptor
-     *
-     * @param ILibVLC a valid LibVLC
-     * @param afd asset file descriptor object
-     */
-    public Media(ILibVLC ILibVLC, AssetFileDescriptor afd) {
-        super(ILibVLC);
-        long offset = afd.getStartOffset();
-        long length = afd.getLength();
-        nativeNewFromFdWithOffsetLength(ILibVLC, afd.getFileDescriptor(), offset, length);
         mUri = VLCUtil.UriFromMrl(nativeGetMrl());
     }
 
@@ -539,7 +524,6 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     private native void nativeNewFromPath(ILibVLC ILibVLC, String path);
     private native void nativeNewFromLocation(ILibVLC ILibVLC, String location);
     private native void nativeNewFromFd(ILibVLC ILibVLC, FileDescriptor fd);
-    private native void nativeNewFromFdWithOffsetLength(ILibVLC ILibVLC, FileDescriptor fd, long offset, long length);
     private native void nativeNewFromMediaList(IMediaList ml, int index);
     private native void nativeRelease();
     private native boolean nativeParseAsync(int flags, int timeout);

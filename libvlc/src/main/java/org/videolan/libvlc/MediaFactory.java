@@ -1,6 +1,5 @@
 package org.videolan.libvlc;
 
-import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 
 import org.videolan.libvlc.interfaces.ILibVLC;
@@ -24,10 +23,5 @@ public class MediaFactory implements IMediaFactory {
     @Override
     public IMedia getFromFileDescriptor(ILibVLC ILibVLC, FileDescriptor fd) {
         return new Media(ILibVLC, fd);
-    }
-
-    @Override
-    public IMedia getFromAssetFileDescriptor(ILibVLC ILibVLC, AssetFileDescriptor assetFileDescriptor) {
-        return new Media(ILibVLC, assetFileDescriptor);
     }
 }
