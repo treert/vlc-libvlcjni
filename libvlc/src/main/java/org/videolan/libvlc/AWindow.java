@@ -20,12 +20,16 @@
 
 package org.videolan.libvlc;
 
+import android.annotation.TargetApi;
 import android.graphics.SurfaceTexture;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.annotation.MainThread;
+import android.view.AttachedSurfaceControl;
 import android.view.Surface;
+import android.view.SurfaceControl;
+import android.window.SurfaceSyncGroup;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.TextureView;
@@ -156,6 +160,12 @@ public class AWindow implements IVLCVout {
 
             @Override
             public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                if (mId == ID_VIDEO && mSurfaceView != null) {
+                    // Start SurfaceSyncGroup synchronization for video surface resize on API 34+
+                    if (Build.VERSION.SDK_INT >= 34)
+                        syncSurfaceGeometry(mSurfaceView, width, height);
+
+                }
             }
 
             @Override
@@ -420,6 +430,42 @@ public class AWindow implements IVLCVout {
         }
     }
 
+    // Request synchronization of the next window frame with native video geometry.
+    @TargetApi(34)
+    private void syncSurfaceGeometry(SurfaceView view, int width, int height) {
+        // Get the interface to the window object containing this SurfaceView.
+        final AttachedSurfaceControl root = view.getRootSurfaceControl();
+        if (root == null || width <= 0 || height <= 0)
+            return;
+        final SurfaceSyncGroup group = new SurfaceSyncGroup("vlc-video");
+        final SurfaceControl.Transaction transaction = new SurfaceControl.Transaction();
+        boolean queued = false;
+        try {
+            // Include window's next frame before native can complete the request.
+            if (group.add(root, null)) {
+                synchronized (mNativeLock) {
+                    queued = mCallbackNativeHandle != 0
+                            && nativeOnSurfaceChanged(mCallbackNativeHandle, width, height, group, transaction);
+                    if (queued) {
+                        mWindowWidth = width;
+                        mWindowHeight = height;
+                    }
+                }
+            }
+        } finally {
+            // If native did not accept the request, release the group and close the transaction here.
+            // Otherwise, native handles cleanup after completion.
+            if (!queued) {
+                try {
+                    group.markSyncReady();
+                } finally {
+                    transaction.close();
+                }
+            }
+        }
+    }
+
+
     private void setNativeSurface(int id, Surface surface) {
         synchronized (mNativeLock) {
             mSurfaces[id] = surface;
@@ -470,6 +516,20 @@ public class AWindow implements IVLCVout {
      */
     @SuppressWarnings("JniMissingFunction")
     private static native void nativeOnWindowSize(long nativeHandle, int width, int height);
+
+    /**
+     * Callback called from {@link #syncSurfaceGeometry}
+     *
+     * @param nativeHandle handle passed by {@link #registerNative(long)}.
+     * @param width width of the new surface
+     * @param height height of the new surface
+     * @param group synchronization group containing the window's next frame
+     * @param transaction transaction to stage native video geometry updates
+     * @return true if resize request is accepted;
+     *         false if caller has to mark the group ready and close the transaction
+     */
+    @SuppressWarnings("JniMissingFunction")
+    private static native boolean nativeOnSurfaceChanged(long nativeHandle, int width, int height, SurfaceSyncGroup group, SurfaceControl.Transaction transaction);
 
     /**
      * Get the valid Video surface.
