@@ -22,6 +22,11 @@ android {
 
     namespace = 'org.videolan'
 
+    compileOptions {
+        sourceCompatibility "$rootProject.ext.targetJVM"
+        targetCompatibility "$rootProject.ext.targetJVM"
+    }
+
     defaultConfig {
         resValue "string", "build_libvlc_revision", libvlc_revision
         resValue "string", "build_vlc_revision", vlc_revision
