@@ -20,21 +20,19 @@
 
 package org.videolan.libvlc;
 
-import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import org.videolan.libvlc.interfaces.ILibVLC;
 import org.videolan.libvlc.interfaces.IMedia;
-import org.videolan.libvlc.interfaces.IMediaList;
 import org.videolan.libvlc.util.AndroidUtil;
 import org.videolan.libvlc.util.VLCUtil;
 
 import java.io.FileDescriptor;
 
 @SuppressWarnings("unused, JniMissingFunction")
-public class Media extends VLCObject<IMedia.Event> implements IMedia {
+public class Media extends VLCObject implements IMedia {
     private final static String TAG = "LibVLC/Media";
 
     @SuppressWarnings("unused") /* Used from JNI */
@@ -87,120 +85,66 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
                                                long decodedVideo,
                                                long decodedAudio,
                                                long displayedPictures,
+                                               long latePictures,
                                                long lostPictures,
                                                long playedAbuffers,
-                                               long lostAbuffers,
-                                               long sentPackets,
-                                               long sentBytes,
-                                               float sendBitrate) {
+                                               long lostAbuffers) {
         return new Stats(readBytes, inputBitrate, demuxReadBytes,
                          demuxBitrates, demuxCorrupted, demuxDiscontinuity,
                          decodedVideo, decodedAudio, displayedPictures,
-                         lostPictures, playedAbuffers, lostAbuffers,
-                         sentPackets, sentBytes, sendBitrate);
+                         latePictures, lostPictures, playedAbuffers,
+                         lostAbuffers);
     }
 
-    private static final int PARSE_STATUS_INIT = 0x00;
-    private static final int PARSE_STATUS_PARSING = 0x01;
-    private static final int PARSE_STATUS_PARSED = 0x02;
-
     private Uri mUri = null;
-    private MediaList mSubItems = null;
-    private int mParseStatus = PARSE_STATUS_INIT;
-    private final String mNativeMetas[] = new String[Meta.MAX];
-    private long mDuration = -1;
-    private int mType = -1;
-    private boolean mCodecOptionSet = false;
     private boolean mFileCachingSet = false;
     private boolean mNetworkCachingSet = false;
 
+    /* In 4.0 API, a Media can be created before any LibVLC instance.
+       So load the libraries before its first native call. */
+    {
+        LibVLC.loadLibraries();
+    }
 
     /**
-     * Create a Media from libVLC and a local path starting with '/'.
+     * Create a Media from a local path starting with '/'.
      *
-     * @param ILibVLC a valid libVLC
      * @param path an absolute local path
      */
-    public Media(ILibVLC ILibVLC, String path) {
-        super(ILibVLC);
-        nativeNewFromPath(ILibVLC, path);
+    public Media(String path) {
+        nativeNewFromPath(path);
         mUri = VLCUtil.UriFromMrl(nativeGetMrl());
     }
 
     /**
-     * Create a Media from libVLC and a Uri
+     * Create a Media from a Uri
      *
-     * @param ILibVLC a valid libVLC
      * @param uri a valid RFC 2396 Uri
      */
-    public Media(ILibVLC ILibVLC, Uri uri) {
-        super(ILibVLC);
-        nativeNewFromLocation(ILibVLC, VLCUtil.encodeVLCUri(uri));
+    public Media(Uri uri) {
+        nativeNewFromLocation(VLCUtil.encodeVLCUri(uri));
         mUri = uri;
     }
 
     /**
-     * Create a Media from libVLC and a FileDescriptor
+     * Create a Media from a FileDescriptor
      *
-     * @param ILibVLC a valid LibVLC
      * @param fd file descriptor object
      */
-    public Media(ILibVLC ILibVLC, FileDescriptor fd) {
-        super(ILibVLC);
-        nativeNewFromFd(ILibVLC, fd);
+    public Media(FileDescriptor fd) {
+        nativeNewFromFd(fd);
         mUri = VLCUtil.UriFromMrl(nativeGetMrl());
     }
 
     /**
-     * Create a Media from libVLC and an AssetFileDescriptor
+     * Create a Media from a native libvlc_media_t
      *
-     * @param ILibVLC a valid LibVLC
-     * @param afd asset file descriptor object
+     * @param instance a valid libvlc_media_t
      */
-    public Media(ILibVLC ILibVLC, AssetFileDescriptor afd) {
-        super(ILibVLC);
-        long offset = afd.getStartOffset();
-        long length = afd.getLength();
-        nativeNewFromFdWithOffsetLength(ILibVLC, afd.getFileDescriptor(), offset, length);
+    @SuppressWarnings("unused") /* Used from JNI */
+    private Media(long instance) {
+        nativeNewFromInstance(instance);
         mUri = VLCUtil.UriFromMrl(nativeGetMrl());
-    }
-
-    /**
-     *
-     * @param ml Should not be released and locked
-     * @param index index of the Media from the MediaList
-     */
-    protected Media(IMediaList ml, int index) {
-        super(ml);
-        if (ml == null || ml.isReleased())
-            throw new IllegalArgumentException("MediaList is null or released");
-        if (!ml.isLocked())
-            throw new IllegalStateException("MediaList should be locked");
-        nativeNewFromMediaList(ml, index);
-        mUri = VLCUtil.UriFromMrl(nativeGetMrl());
-    }
-
-    public void setEventListener(EventListener listener) {
-        super.setEventListener(listener);
-    }
-
-    @Override
-    protected synchronized Event onEventNative(int eventType, long arg1, long arg2, float argf1, @Nullable String args1) {
-        switch (eventType) {
-        case Event.MetaChanged:
-            // either we update all metas (if first call) or we update a specific meta
-            int id = (int) arg1;
-            if (id >= 0 && id < Meta.MAX)
-                mNativeMetas[id] = null;
-            return new Event(eventType, arg1);
-        case Event.DurationChanged:
-            mDuration = -1;
-            break;
-        case Event.ParsedChanged:
-            postParse();
-            return new Event(eventType, arg1);
-        }
-        return new Event(eventType);
     }
 
     /**
@@ -211,123 +155,40 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     }
 
     /**
-     * Get the duration of the media.
+     * Get the duration of the media (in us), or -1 if unknown.
      */
     public long getDuration() {
         synchronized (this) {
-            if (mDuration != -1)
-                return mDuration;
             if (isReleased())
                 return 0;
         }
-        final long duration = nativeGetDuration();
+        return nativeGetDuration();
+    }
+
+    /**
+     * Get the sub items of the Media.
+     *
+     * @return the sub items, each one should be released with {@link #release()}
+     */
+    @NonNull
+    public IMedia[] subItems() {
         synchronized (this) {
-            mDuration = duration;
-            return mDuration;
+            if (isReleased())
+                return new IMedia[0];
         }
+        final IMedia[] subItems = nativeGetSubItems();
+        return subItems != null ? subItems : new IMedia[0];
     }
 
     /**
-     * Get the subItems MediaList associated with the Media. This Media should be alive (not released).
-     *
-     * @return subItems as a MediaList. This MediaList should be released with {@link #release()}.
+     * Returns true if the media is parsed
      */
-    public MediaList subItems() {
+    public boolean isParsed() {
         synchronized (this) {
-            if (mSubItems != null) {
-                mSubItems.retain();
-                return mSubItems;
-            }
+            if (isReleased())
+                return false;
         }
-        final MediaList subItems = new MediaList(this);
-        synchronized (this) {
-            mSubItems = subItems;
-            mSubItems.retain();
-            return mSubItems;
-        }
-    }
-
-    private synchronized void postParse() {
-        // fetch if parsed and not fetched
-        if ((mParseStatus & PARSE_STATUS_PARSED) != 0)
-            return;
-        mParseStatus &= ~PARSE_STATUS_PARSING;
-        mParseStatus |= PARSE_STATUS_PARSED;
-        mDuration = -1;
-        mType = -1;
-    }
-
-    /**
-     * Parse the media synchronously with a flag. This Media should be alive (not released).
-     *
-     * @param flags see {@link Parse}
-     * @return true in case of success, false otherwise.
-     */
-    public boolean parse(int flags) {
-        boolean parse = false;
-        synchronized (this) {
-            if ((mParseStatus & (PARSE_STATUS_PARSED | PARSE_STATUS_PARSING)) == 0) {
-                mParseStatus |= PARSE_STATUS_PARSING;
-                parse = true;
-            }
-        }
-        if (parse && nativeParse(flags)) {
-            postParse();
-            return true;
-        } else
-            return false;
-    }
-
-    /**
-     * Parse the media and local art synchronously. This Media should be alive (not released).
-     *
-     * @return true in case of success, false otherwise.
-     */
-    public boolean parse() {
-        return parse(Parse.FetchLocal);
-    }
-
-    /**
-     * Parse the media asynchronously with a flag. This Media should be alive (not released).
-     *
-     * To track when this is over you can listen to {@link Event#ParsedChanged}
-     * event (only if this methods returned true).
-     *
-     * @param flags see {@link Parse}
-     * @param timeout maximum time allowed to preparse the media. If -1, the
-     * default "preparse-timeout" option will be used as a timeout. If 0, it will
-     * wait indefinitely. If > 0, the timeout will be used (in milliseconds).
-     * @return true in case of success, false otherwise.
-     */
-    public boolean parseAsync(int flags, int timeout) {
-        boolean parse = false;
-        synchronized (this) {
-            if ((mParseStatus & (PARSE_STATUS_PARSED | PARSE_STATUS_PARSING)) == 0) {
-                mParseStatus |= PARSE_STATUS_PARSING;
-                parse = true;
-            }
-        }
-        return parse && nativeParseAsync(flags, timeout);
-    }
-
-    public boolean parseAsync(int flags) {
-        return parseAsync(flags, -1);
-    }
-
-    /**
-     * Parse the media and local art asynchronously. This Media should be alive (not released).
-     *
-     * @see #parseAsync(int)
-     */
-    public boolean parseAsync() {
-        return parseAsync(Parse.FetchLocal);
-    }
-
-    /**
-     * Returns true if the media is parsed This Media should be alive (not released).
-     */
-    public synchronized boolean isParsed() {
-        return (mParseStatus & PARSE_STATUS_PARSED) != 0;
+        return nativeIsParsed();
     }
 
     /**
@@ -337,16 +198,10 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
      */
     public int getType() {
         synchronized (this) {
-            if (mType != -1)
-                return mType;
             if (isReleased())
                 return Type.Unknown;
         }
-        final int type = nativeGetType();
-        synchronized (this) {
-            mType = type;
-            return mType;
-        }
+        return nativeGetType();
     }
 
     /**
@@ -406,32 +261,14 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
      * @return meta or null if not found
      */
     public String getMeta(int id) {
-        return getMeta(id, false);
-    }
-
-    /**
-     * Get a Meta.
-     *
-     * @param id see {@link Meta}
-     * @param force force the native call to be done
-     * @return meta or null if not found
-     */
-    public String getMeta(int id, boolean force) {
         if (id < 0 || id >= Meta.MAX)
             return null;
 
-        if (!force) synchronized (this) {
-            if (mNativeMetas[id] != null)
-                return mNativeMetas[id];
+        synchronized (this) {
             if (isReleased())
                 return null;
         }
-
-        final String meta = nativeGetMeta(id);
-        synchronized (this) {
-            mNativeMetas[id] = meta;
-            return meta;
-        }
+        return nativeGetMeta(id);
     }
 
 
@@ -451,19 +288,9 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
     }
 
     /**
-     * Enable HWDecoder options if not already set
+     * Set default playback options
      */
     public void setDefaultMediaPlayerOptions() {
-        if (LibVLC.majorVersion() == 3) {
-            boolean codecOptionSet;
-            synchronized (this) {
-                codecOptionSet = mCodecOptionSet;
-                mCodecOptionSet = true;
-            }
-            if (!codecOptionSet)
-                setHWDecoderEnabled(true, false);
-        }
-
         /* dvdnav need to be explicitly forced for network playbacks */
         if (mUri != null && mUri.getScheme() != null && !mUri.getScheme().equalsIgnoreCase("file") &&
                 mUri.getLastPathSegment() != null && mUri.getLastPathSegment().toLowerCase().endsWith(".iso"))
@@ -477,8 +304,6 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
      */
     public void addOption(String option) {
         synchronized (this) {
-            if (!mCodecOptionSet && option.startsWith(":codec="))
-                mCodecOptionSet = true;
             if (!mNetworkCachingSet && option.startsWith(":network-caching="))
                 mNetworkCachingSet = true;
             if (!mFileCachingSet && option.startsWith(":file-caching="))
@@ -494,7 +319,7 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
      * A slave is an external input source that may contains an additional subtitle
      * track (like a .srt) or an additional audio track (like a .ac3).
      *
-     * This function must be called before the media is parsed (via {@link #parseAsync(int)}} or
+     * This function must be called before the media is parsed (via {@link Parser}) or
      * before the media is played (via {@link MediaPlayer#play()})
      */
     public void addSlave(Slave slave) {
@@ -530,20 +355,17 @@ public class Media extends VLCObject<IMedia.Event> implements IMedia {
 
     @Override
     protected void onReleaseNative() {
-        if (mSubItems != null)
-            mSubItems.release();
         nativeRelease();
     }
 
     /* JNI */
-    private native void nativeNewFromPath(ILibVLC ILibVLC, String path);
-    private native void nativeNewFromLocation(ILibVLC ILibVLC, String location);
-    private native void nativeNewFromFd(ILibVLC ILibVLC, FileDescriptor fd);
-    private native void nativeNewFromFdWithOffsetLength(ILibVLC ILibVLC, FileDescriptor fd, long offset, long length);
-    private native void nativeNewFromMediaList(IMediaList ml, int index);
+    private native void nativeNewFromPath(String path);
+    private native void nativeNewFromLocation(String location);
+    private native void nativeNewFromFd(FileDescriptor fd);
+    private native void nativeNewFromInstance(long instance);
     private native void nativeRelease();
-    private native boolean nativeParseAsync(int flags, int timeout);
-    private native boolean nativeParse(int flags);
+    private native boolean nativeIsParsed();
+    private native Media[] nativeGetSubItems();
     private native String nativeGetMrl();
     private native String nativeGetMeta(int id);
     private native Track[] nativeGetTracks(int type);

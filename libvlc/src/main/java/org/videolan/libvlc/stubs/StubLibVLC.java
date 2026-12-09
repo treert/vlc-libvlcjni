@@ -6,7 +6,7 @@ import org.videolan.libvlc.interfaces.ILibVLC;
 
 import java.util.List;
 
-public class StubLibVLC extends StubVLCObject<ILibVLC.Event> implements ILibVLC {
+public class StubLibVLC extends StubVLCObject implements ILibVLC {
     private final Context mContext;
 
     public StubLibVLC(Context context, List<String> options) {

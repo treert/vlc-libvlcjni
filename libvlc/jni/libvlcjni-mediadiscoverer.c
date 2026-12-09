@@ -20,6 +20,58 @@
 
 #include "libvlcjni-vlcobject.h"
 
+#define THREAD_NAME "jni-mediadiscoverer"
+JNIEnv *jni_get_env(const char *name);
+
+static void
+MediaDiscoverer_call(vlcjni_object *p_obj, jmethodID method,
+                     libvlc_media_t *parent, libvlc_media_t *media,
+                     bool b_two_args)
+{
+    JNIEnv *env = jni_get_env(THREAD_NAME);
+    if (!env)
+        return;
+
+    jobject thiz = (*env)->NewLocalRef(env, p_obj->weak_thiz);
+    if (!thiz)
+        return;
+
+    jobject jmedia = media_to_jobject(env, media);
+    if (jmedia)
+    {
+        if (b_two_args)
+        {
+            jobject jparent = parent ? media_to_jobject(env, parent) : NULL;
+            if ((*env)->ExceptionCheck(env))
+                (*env)->ExceptionClear(env);
+            (*env)->CallVoidMethod(env, thiz, method, jparent, jmedia);
+            if (jparent)
+                (*env)->DeleteLocalRef(env, jparent);
+        }
+        else
+            (*env)->CallVoidMethod(env, thiz, method, jmedia);
+        (*env)->DeleteLocalRef(env, jmedia);
+    }
+
+    if ((*env)->ExceptionCheck(env))
+        (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, thiz);
+}
+
+static void
+on_media_added(void *opaque, libvlc_media_t *parent, libvlc_media_t *media)
+{
+    MediaDiscoverer_call(opaque, fields.MediaDiscoverer_onMediaAddedFromNative,
+                         parent, media, true);
+}
+
+static void
+on_media_removed(void *opaque, libvlc_media_t *media)
+{
+    MediaDiscoverer_call(opaque, fields.MediaDiscoverer_onMediaRemovedFromNative,
+                         NULL, media, false);
+}
+
 void
 Java_org_videolan_libvlc_MediaDiscoverer_nativeNew(JNIEnv *env,
                                                    jobject thiz, jobject libVlc,
@@ -41,7 +93,14 @@ Java_org_videolan_libvlc_MediaDiscoverer_nativeNew(JNIEnv *env,
         return;
     }
 
-    p_obj->u.p_md = libvlc_media_discoverer_new(p_obj->p_libvlc, p_name);
+    static const struct libvlc_media_discoverer_cbs cbs = {
+        .version = 0,
+        .on_media_added = on_media_added,
+        .on_media_removed = on_media_removed,
+    };
+
+    p_obj->u.p_md = libvlc_media_discoverer_new(p_obj->p_libvlc, p_name, &cbs,
+                                                p_obj);
 
     (*env)->ReleaseStringUTFChars(env, jname, p_name);
 
@@ -63,7 +122,7 @@ Java_org_videolan_libvlc_MediaDiscoverer_nativeRelease(JNIEnv *env,
     if (!p_obj)
         return;
 
-    libvlc_media_discoverer_release(p_obj->u.p_md);
+    libvlc_media_discoverer_destroy(p_obj->u.p_md);
 
     VLCJniObject_release(env, thiz, p_obj);
 }
@@ -115,13 +174,14 @@ Java_org_videolan_libvlc_MediaDiscoverer_nativeList(JNIEnv *env, jobject thiz,
                                                     jint i_category)
 {
     vlcjni_object *p_lib_obj = VLCJniObject_getInstance(env, libVlc);
-    libvlc_instance_t *p_libvlc = p_lib_obj->u.p_libvlc;
     libvlc_media_discoverer_description_t **pp_services = NULL;
     size_t i_nb_services = 0;
     jobjectArray array;
 
     if (!p_lib_obj)
         return NULL;
+
+    libvlc_instance_t *p_libvlc = p_lib_obj->u.p_libvlc;
 
     i_nb_services =
         libvlc_media_discoverer_list_get( p_libvlc, i_category, &pp_services);

@@ -109,19 +109,19 @@ public class MediaPlayer
     // FIXME, this is INCORRECT, @headers are ignored
     public void setDataSource(Context context, Uri uri, Map<String, String> headers)
             throws IOException, IllegalArgumentException, SecurityException, IllegalStateException {
-        mCurrentMedia = new Media(mILibVLC, uri);
+        mCurrentMedia = new Media(uri);
         mMediaPlayer.setMedia(mCurrentMedia);
     }
 
     public void setDataSource(String path)
             throws IOException, IllegalArgumentException, SecurityException, IllegalStateException {
-        mCurrentMedia = new Media(mILibVLC, path);
+        mCurrentMedia = new Media(path);
         mMediaPlayer.setMedia(mCurrentMedia);
     }
 
     public void setDataSource(FileDescriptor fd)
             throws IOException, IllegalArgumentException, IllegalStateException {
-        mCurrentMedia = new Media(mILibVLC, fd);
+        mCurrentMedia = new Media(fd);
         mMediaPlayer.setMedia(mCurrentMedia);
     }
 
@@ -155,7 +155,7 @@ public class MediaPlayer
     }
 
     public void stop() throws IllegalStateException {
-        mMediaPlayer.stop();
+        mMediaPlayer.stopAsync();
     }
 
     public void pause() throws IllegalStateException {
@@ -185,12 +185,12 @@ public class MediaPlayer
 
     // This is of course, less precise than VLC
     public int getCurrentPosition() {
-        return (int)mMediaPlayer.getTime();
+        return (int)(mMediaPlayer.getTime() / 1000);
     }
 
     // This is of course, less precise than VLC
     public int getDuration() {
-        return (int)mMediaPlayer.getLength();
+        return (int)(mMediaPlayer.getLength() / 1000);
     }
 
     public void setNextMediaPlayer(MediaPlayer next) {

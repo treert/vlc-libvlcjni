@@ -2,41 +2,7 @@ package org.videolan.libvlc.interfaces;
 
 import android.net.Uri;
 
-public interface IMedia extends IVLCObject<IMedia.Event> {
-    class Event extends AbstractVLCEvent {
-        public static final int MetaChanged = 0;
-        public static final int SubItemAdded = 1;
-        public static final int DurationChanged = 2;
-        public static final int ParsedChanged = 3;
-        //public static final int Freed                      = 4;
-        //public static final int StateChanged = 5;
-        public static final int SubItemTreeAdded = 6;
-
-        public Event(int type) {
-            super(type);
-        }
-
-        public Event(int type, long arg1) {
-            super(type, arg1);
-        }
-
-        public int getMetaId() {
-            return (int) arg1;
-        }
-
-        /**
-         * Get the ParsedStatus in case of {@link Event#ParsedChanged} event
-         *
-         * @return {@link ParsedStatus}
-         */
-        public int getParsedStatus() {
-            return (int) arg1;
-        }
-    }
-
-    interface EventListener extends AbstractVLCEvent.Listener<Event> {
-    }
-
+public interface IMedia extends IVLCObject {
     /**
      * libvlc_media_type_t
      */
@@ -79,43 +45,6 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
         public static final int AlbumArtist = 23;
         public static final int DiscNumber = 24;
         public static final int MAX = 25;
-    }
-
-    /**
-     * see libvlc_state_t
-     */
-    class State {
-        public static final int NothingSpecial = 0;
-        public static final int Opening = 1;
-        /* deprecated public static final int Buffering = 2; */
-        public static final int Playing = 3;
-        public static final int Paused = 4;
-        public static final int Stopped = 5;
-        public static final int Ended = 6;
-        public static final int Error = 7;
-        public static final int MAX = 8;
-    }
-
-    /**
-     * see libvlc_media_parse_flag_t
-     */
-    class Parse {
-        public static final int ParseLocal = 0x01;
-        public static final int ParseNetwork = 0x02;
-        public static final int ParseForced = 0x04;
-        public static final int FetchLocal = 0x08;
-        public static final int FetchNetwork = 0x10;
-        public static final int DoInteract = 0x20;
-    }
-
-    /*
-     * see libvlc_media_parsed_status_t
-     */
-    class ParsedStatus {
-        public static final int Skipped = 1;
-        public static final int Failed = 2;
-        public static final int Timeout = 3;
-        public static final int Done = 4;
     }
 
     /**
@@ -314,19 +243,16 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
         public final long decodedVideo;
         public final long decodedAudio;
         public final long displayedPictures;
+        public final long latePictures;
         public final long lostPictures;
         public final long playedAbuffers;
         public final long lostAbuffers;
-        public final long sentPackets;
-        public final long sentBytes;
-        public final float sendBitrate;
 
         public Stats(long readBytes, float inputBitrate, long demuxReadBytes,
                      float demuxBitrate, long demuxCorrupted,
                      long demuxDiscontinuity, long decodedVideo, long decodedAudio,
-                     long displayedPictures, long lostPictures, long playedAbuffers,
-                     long lostAbuffers, long sentPackets, long sentBytes,
-                     float sendBitrate) {
+                     long displayedPictures, long latePictures, long lostPictures,
+                     long playedAbuffers, long lostAbuffers) {
             this.readBytes = readBytes;
             this.inputBitrate = inputBitrate;
             this.demuxReadBytes = demuxReadBytes;
@@ -336,28 +262,16 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
             this.decodedVideo = decodedVideo;
             this.decodedAudio = decodedAudio;
             this.displayedPictures = displayedPictures;
+            this.latePictures = latePictures;
             this.lostPictures = lostPictures;
             this.playedAbuffers = playedAbuffers;
             this.lostAbuffers = lostAbuffers;
-            this.sentPackets = sentPackets;
-            this.sentBytes = sentBytes;
-            this.sendBitrate = sendBitrate;
         }
     }
 
     long getDuration();
 
-    IMediaList subItems();
-
-    boolean parse(int flags);
-
-    boolean parse();
-
-    boolean parseAsync(int flags, int timeout);
-
-    boolean parseAsync(int flags);
-
-    boolean parseAsync();
+    IMedia[] subItems();
 
     int getType();
 
@@ -367,11 +281,7 @@ public interface IMedia extends IVLCObject<IMedia.Event> {
 
     String getMeta(int id);
 
-    String getMeta(int id, boolean force);
-
     void setHWDecoderEnabled(boolean enabled, boolean force);
-
-    void setEventListener(EventListener listener);
 
     void addOption(String option);
 
