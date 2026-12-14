@@ -271,6 +271,24 @@ public class Media extends VLCObject implements IMedia {
         return nativeGetMeta(id);
     }
 
+    /**
+     * Get a meta extra, set by the modules for metadata without a {@link Meta} id.
+     *
+     * @param name the meta extra name
+     * @return meta extra or null if not found
+     */
+    @Override
+    public String getMetaExtra(String name) {
+        if (name == null)
+            return null;
+
+        synchronized (this) {
+            if (isReleased())
+                return null;
+        }
+        return nativeGetMetaExtra(name);
+    }
+
 
     private static String getMediaCodecModule() {
         return "mediacodec_ndk";
@@ -368,6 +386,7 @@ public class Media extends VLCObject implements IMedia {
     private native Media[] nativeGetSubItems();
     private native String nativeGetMrl();
     private native String nativeGetMeta(int id);
+    private native String nativeGetMetaExtra(String name);
     private native Track[] nativeGetTracks(int type);
     private native long nativeGetDuration();
     private native int nativeGetType();

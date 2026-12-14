@@ -281,6 +281,16 @@ public interface IMedia extends IVLCObject {
 
     String getMeta(int id);
 
+    /**
+     * Get a meta extra, set by the modules for metadata without a {@link Meta} id.
+     *
+     * @param name the meta extra name
+     * @return meta extra or null if not found
+     */
+    default String getMetaExtra(String name) {
+        return null;
+    }
+
     void setHWDecoderEnabled(boolean enabled, boolean force);
 
     void addOption(String option);
