@@ -29,16 +29,13 @@
 #include <vlc/libvlc_media_list.h>
 #include <vlc/libvlc_media_discoverer.h>
 #include <vlc/libvlc_renderer_discoverer.h>
-#include <vlc/libvlc_version.h>
 
 #include "utils.h"
 #define LOG_TAG "VLC/JNI/VLCObject"
 #include "log.h"
 
 typedef struct vlcjni_object vlcjni_object;
-typedef struct vlcjni_object_owner vlcjni_object_owner;
 typedef struct vlcjni_object_sys vlcjni_object_sys;
-typedef struct java_event java_event;
 
 struct vlcjni_object
 {
@@ -49,32 +46,17 @@ struct vlcjni_object
     union {
         libvlc_instance_t *p_libvlc;
         libvlc_media_t *p_m;
-        libvlc_media_list_t *p_ml;
         libvlc_media_discoverer_t *p_md;
         libvlc_media_player_t *p_mp;
         libvlc_renderer_discoverer_t *p_rd;
         libvlc_renderer_item_t *p_r;
+        libvlc_parser_t *p_parser;
     } u;
-    /* Used by vlcobject */
-    vlcjni_object_owner *p_owner;
+    /* Weak reference to the Java VLCObject */
+    jweak weak_thiz;
     /* Used by media, medialist, mediadiscoverer... */
     vlcjni_object_sys *p_sys;
 };
-
-struct java_event
-{
-    jint type;
-    jlong arg1;
-    jlong arg2;
-    jfloat argf1;
-    const char* argc1;
-};
-
-/* event manager callback dispatched to native struct implementing a
- * vlcjni_object. If the callback returns true, the event is dispatched to Java
- * */
-typedef bool (*event_cb)(vlcjni_object *p_obj, const libvlc_event_t *p_ev,
-                         java_event *p_java_event);
 
 
 vlcjni_object *VLCJniObject_getInstance(JNIEnv *env, jobject thiz);
@@ -87,15 +69,21 @@ vlcjni_object *VLCJniObject_newFromLibVlc(JNIEnv *env, jobject thiz,
 
 void VLCJniObject_release(JNIEnv *env, jobject thiz, vlcjni_object *p_obj);
 
-void VLCJniObject_attachEvents(vlcjni_object *p_obj, event_cb pf_event_cb,
-                               libvlc_event_manager_t *p_event_manager,
-                               const int *p_events);
+/* Get the registered Java Media of a libvlc media, retained, or a new one */
+jobject
+media_to_jobject(JNIEnv *env, libvlc_media_t *p_m);
 
 jobject
 media_track_to_jobject(JNIEnv *env, libvlc_media_track_t *track);
 
 jobject
 tracklist_to_jobjectArray(JNIEnv *env, libvlc_media_tracklist_t *tracklist);
+
+jobject
+picture_to_jobject(JNIEnv *env, const libvlc_picture_t *p_pic);
+
+jobjectArray
+picture_list_to_jobjectArray(JNIEnv *env, const libvlc_picture_list_t *p_list);
 
 enum vlcjni_exception
 {

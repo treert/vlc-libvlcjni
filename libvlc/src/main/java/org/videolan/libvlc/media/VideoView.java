@@ -86,11 +86,11 @@ public class VideoView extends SurfaceView
     }
 
     public void setVideoPath(String path) {
-        final IMedia media = new Media(sILibVLC, path);
+        final IMedia media = new Media(path);
     }
 
     public void setVideoURI(Uri uri) {
-        final IMedia media = new Media(sILibVLC, uri);
+        final IMedia media = new Media(uri);
     }
 
     public void setVideoURI(Uri uri, Map<String, String> headers) {
