@@ -1,0 +1,161 @@
+From f7f3e81dd1a016582ec1fd5d7a03a4adf090def5 Mon Sep 17 00:00:00 2001
+Message-ID: <f7f3e81dd1a016582ec1fd5d7a03a4adf090def5.1798287564.git.909413016@qq.com>
+From: onemore <909413016@qq.com>
+Date: Sat, 26 Dec 2026 20:19:23 +0800
+Subject: [PATCH] preparser: don't make local items wait for network ones
+
+The preparser handled all the requests one after the other in a single
+thread. Browsing a local directory had to wait for the pending requests on
+network items, which take seconds when a server is unreachable.
+
+Use a second background worker for the network items.
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+Message-Id: <20261226-preparser-separate-network-queue@treert.github.com>
+---
+ src/playlist/preparser.c | 60 ++++++++++++++++++++++++++++------------
+ 1 file changed, 43 insertions(+), 17 deletions(-)
+
+diff --git a/src/playlist/preparser.c b/src/playlist/preparser.c
+index 661b2122e1..81c9c9c220 100644
+--- a/src/playlist/preparser.c
++++ b/src/playlist/preparser.c
+@@ -31,11 +31,20 @@
+ #include "preparser.h"
+ #include "fetcher.h"
+ 
++struct preparser_queue
++{
++    playlist_preparser_t* preparser;
++    struct background_worker* worker;
++};
++
+ struct playlist_preparser_t
+ {
+     vlc_object_t* owner;
+     playlist_fetcher_t* fetcher;
+-    struct background_worker* worker;
++    /* Each queue has its own thread, so that local items don't have to wait for
++     * slow or unreachable servers. */
++    struct preparser_queue local;
++    struct preparser_queue network;
+     atomic_bool deactivated;
+ };
+ 
+@@ -50,9 +59,10 @@ static int InputEvent( vlc_object_t* obj, const char* varname,
+     return VLC_SUCCESS;
+ }
+ 
+-static int PreparserOpenInput( void* preparser_, void* item_, void** out )
++static int PreparserOpenInput( void* queue_, void* item_, void** out )
+ {
+-    playlist_preparser_t* preparser = preparser_;
++    struct preparser_queue* queue = queue_;
++    playlist_preparser_t* preparser = queue->preparser;
+ 
+     input_thread_t* input = input_CreatePreparser( preparser->owner, item_ );
+     if( !input )
+@@ -61,10 +71,10 @@ static int PreparserOpenInput( void* preparser_, void* item_, void** out )
+         return VLC_EGENERIC;
+     }
+ 
+-    var_AddCallback( input, "intf-event", InputEvent, preparser->worker );
++    var_AddCallback( input, "intf-event", InputEvent, queue->worker );
+     if( input_Start( input ) )
+     {
+-        var_DelCallback( input, "intf-event", InputEvent, preparser->worker );
++        var_DelCallback( input, "intf-event", InputEvent, queue->worker );
+         input_Close( input );
+         input_item_SignalPreparseEnded( item_, ITEM_PREPARSE_FAILED );
+         return VLC_EGENERIC;
+@@ -74,20 +84,21 @@ static int PreparserOpenInput( void* preparser_, void* item_, void** out )
+     return VLC_SUCCESS;
+ }
+ 
+-static int PreparserProbeInput( void* preparser_, void* input_ )
++static int PreparserProbeInput( void* queue_, void* input_ )
+ {
+     int state = input_GetState( input_ );
+     return state == END_S || state == ERROR_S;
+-    VLC_UNUSED( preparser_ );
++    VLC_UNUSED( queue_ );
+ }
+ 
+-static void PreparserCloseInput( void* preparser_, void* input_ )
++static void PreparserCloseInput( void* queue_, void* input_ )
+ {
+-    playlist_preparser_t* preparser = preparser_;
++    struct preparser_queue* queue = queue_;
++    playlist_preparser_t* preparser = queue->preparser;
+     input_thread_t* input = input_;
+     input_item_t* item = input_priv(input)->p_item;
+ 
+-    var_DelCallback( input, "intf-event", InputEvent, preparser->worker );
++    var_DelCallback( input, "intf-event", InputEvent, queue->worker );
+ 
+     int status;
+     switch( input_GetState( input ) )
+@@ -131,11 +142,21 @@ playlist_preparser_t* playlist_preparser_New( vlc_object_t *parent )
+         .pf_hold = InputItemHold };
+ 
+ 
+-    if( likely( preparser ) )
+-        preparser->worker = background_worker_New( preparser, &conf );
++    if( unlikely( !preparser ) )
++        return NULL;
++
++    preparser->local.preparser = preparser;
++    preparser->local.worker = background_worker_New( &preparser->local, &conf );
++    preparser->network.preparser = preparser;
++    preparser->network.worker = background_worker_New( &preparser->network,
++                                                       &conf );
+ 
+-    if( unlikely( !preparser || !preparser->worker ) )
++    if( unlikely( !preparser->local.worker || !preparser->network.worker ) )
+     {
++        if( preparser->local.worker )
++            background_worker_Delete( preparser->local.worker );
++        if( preparser->network.worker )
++            background_worker_Delete( preparser->network.worker );
+         free( preparser );
+         return NULL;
+     }
+@@ -175,7 +196,9 @@ void playlist_preparser_Push( playlist_preparser_t *preparser,
+             return;
+     }
+ 
+-    if( background_worker_Push( preparser->worker, item, id, timeout ) )
++    struct preparser_queue* queue = b_net ? &preparser->network
++                                          : &preparser->local;
++    if( background_worker_Push( queue->worker, item, id, timeout ) )
+         input_item_SignalPreparseEnded( item, ITEM_PREPARSE_FAILED );
+ }
+ 
+@@ -188,18 +211,21 @@ void playlist_preparser_fetcher_Push( playlist_preparser_t *preparser,
+ 
+ void playlist_preparser_Cancel( playlist_preparser_t *preparser, void *id )
+ {
+-    background_worker_Cancel( preparser->worker, id );
++    background_worker_Cancel( preparser->local.worker, id );
++    background_worker_Cancel( preparser->network.worker, id );
+ }
+ 
+ void playlist_preparser_Deactivate( playlist_preparser_t* preparser )
+ {
+     atomic_store( &preparser->deactivated, true );
+-    background_worker_Cancel( preparser->worker, NULL );
++    background_worker_Cancel( preparser->local.worker, NULL );
++    background_worker_Cancel( preparser->network.worker, NULL );
+ }
+ 
+ void playlist_preparser_Delete( playlist_preparser_t *preparser )
+ {
+-    background_worker_Delete( preparser->worker );
++    background_worker_Delete( preparser->local.worker );
++    background_worker_Delete( preparser->network.worker );
+ 
+     if( preparser->fetcher )
+         playlist_fetcher_Delete( preparser->fetcher );
+-- 
+2.56.1.windows.1
+
