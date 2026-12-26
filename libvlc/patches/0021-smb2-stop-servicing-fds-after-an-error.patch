@@ -1,0 +1,39 @@
+From 6944a052604bb835dfb59a550f6d7ca49511e654 Mon Sep 17 00:00:00 2001
+Message-ID: <6944a052604bb835dfb59a550f6d7ca49511e654.1798275537.git.909413016@qq.com>
+From: onemore <909413016@qq.com>
+Date: Sat, 26 Dec 2026 16:56:15 +0800
+Subject: [PATCH] smb2: stop servicing fds after an error
+
+When smb2_service_fd() fails, VLC_SMB2_SET_ERROR() destroys the context
+and sets op->smb2 to NULL. The loop kept iterating over the remaining fds,
+so the next one with pending events was serviced with a NULL context.
+
+This happens when several connections are attempted in parallel and more
+than one fails in the same poll() call, e.g. when the host is asleep and
+connecting fails with EHOSTUNREACH.
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+Message-Id: <20261226-smb2-stop-servicing-fds@treert.github.com>
+---
+ modules/access/smb2.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/modules/access/smb2.c b/modules/access/smb2.c
+index a3d4920a97..4d254710eb 100644
+--- a/modules/access/smb2.c
++++ b/modules/access/smb2.c
+@@ -272,7 +272,11 @@ vlc_smb2_mainloop(struct vlc_smb2_op *op)
+             {
+                 if (p_fds[i].revents
+                  && smb2_service_fd(op->smb2, p_fds[i].fd, p_fds[i].revents) < 0)
++                {
++                    /* The context is destroyed, don't service other fds */
+                     VLC_SMB2_SET_ERROR(op, "smb2_service", -EINVAL);
++                    break;
++                }
+             }
+         }
+     }
+-- 
+2.56.1.windows.1
+
